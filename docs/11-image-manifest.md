@@ -56,7 +56,7 @@ p2 的 ext4：块大小 4096，UUID `a27f5555-1847-4cbf-9adc-92b2f12fd9b0`，
 
 ## 清理了什么
 
-- `/etc/machine-id`：清空为 0 字节，首次启动时 systemd 重新生成
+- `/etc/machine-id` 与 `/var/lib/dbus/machine-id`：均清空为 0 字节，首次启动时 systemd 重新生成
 - `/root/.bash_history`：删除
 - WiFi 凭据：设备侧早已删除（`/etc/NetworkManager/system-connections/` 为空，
   `/root/wpa.conf` 和 `/root/.wifi/` 不存在）
