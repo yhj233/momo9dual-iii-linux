@@ -45,7 +45,7 @@ if ($Login) {
         Start-Sleep -Milliseconds 1200
         $mid = RX 900
         if ($mid -match 'assword') {
-            $p.Write("<redacted>`r")
+            $p.Write("$($env:A23_PASS)`r")
             Start-Sleep -Milliseconds 1500
             $post = RX 1200
         }

@@ -47,7 +47,7 @@ if (-not $NoLogin) {
     if ($state -match 'login:') {
         Send "root"
         Pump 900
-        Send "<redacted>"
+        Send "$($env:A23_PASS)"
         Pump 1600
     } elseif ($state -notmatch '[$#] *$') {
         Send ""
@@ -55,7 +55,7 @@ if (-not $NoLogin) {
         if ($sb.ToString() -match 'login:') {
             Send "root"
             Pump 900
-            Send "<redacted>"
+            Send "$($env:A23_PASS)"
             Pump 1600
         }
     }

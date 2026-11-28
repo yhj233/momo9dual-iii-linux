@@ -5,6 +5,7 @@ frame the output show up twice in the raw stream.  stty -echo is therefore
 turned on once the console is open and the reader waits for the *closing*
 marker only.
 """
+import os
 import re
 import sys
 import time
@@ -14,7 +15,7 @@ import serial
 PORT = "COM64"
 BAUD = 115200
 USER = "root"
-PASSWORD = "<redacted>"
+PASSWORD = os.environ.get("A23_PASS", "")
 
 
 def _drain(ser, timeout=1.0):

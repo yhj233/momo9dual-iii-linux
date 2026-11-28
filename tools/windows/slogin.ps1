@@ -89,7 +89,7 @@ if (-not $ok) {
 
 # 3) 输密码，等 shell 提示符
 ClearBuf
-$p.Write("<redacted>`r")
+$p.Write("$($env:A23_PASS)`r")
 $ok = WaitFor '#' 8000
 if (-not $ok) {
     Write-Output "LOGIN_FAILED"

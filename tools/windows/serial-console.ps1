@@ -49,7 +49,7 @@ if ($probe -match "(?i)login:") {
     $p = Read-For 1200
     Write-Log "=== 收到密码提示 ==="
     Write-Log $p
-    Send-Line "<redacted>"
+    Send-Line "$($env:A23_PASS)"
     $after = Read-For 3000
     Write-Log "=== 登录后 ==="
     Write-Log $after
@@ -62,7 +62,7 @@ Write-Log "=== [3] shell 检查 ==="
 Write-Log $r
 
 # ---------- 4. 改密码 ----------
-Send-Line "echo 'root:123456' | chpasswd && echo A23_PASSWD_OK || echo A23_PASSWD_FAIL"
+Send-Line "echo root:$($env:A23_PASS) | chpasswd && echo A23_PASSWD_OK || echo A23_PASSWD_FAIL"
 $r = Read-For 2500
 Write-Log "=== [4] 改密码 ==="
 Write-Log $r

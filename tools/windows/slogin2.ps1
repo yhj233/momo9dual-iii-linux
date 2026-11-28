@@ -49,7 +49,7 @@ if ($b -match '#\s*$') {
 } elseif ($b -match 'login:') {
     Write-Output "AT_LOGIN"
     [void](SafeWrite "root`r"); Pump 1200
-    [void](SafeWrite "<redacted>`r"); Pump 1500
+    [void](SafeWrite "$($env:A23_PASS)`r"); Pump 1500
     Write-Output ("AFTER_LOGIN=[" + ($script:buf.ToString() -replace "`r","" -replace "`n"," | ") + "]")
 } else {
     Write-Output ("NO_PROMPT BUF=[" + ($b -replace "`r","<CR>" -replace "`n","<LF>") + "]")
