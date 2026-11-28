@@ -7,9 +7,9 @@
 | 整机 | PLOYER MOMO9 双核版 III（momo9Dual-III） |
 | 源盘 | USB 读卡器上的 microSD，Windows `\\.\PHYSICALDRIVE5`，3.68 GiB |
 | 裸镜像 | `backup/momo9dual-iii.img`，**3955228672 字节（3772 MiB）** |
-| 镜像 SHA256 | `5DC6077BE9C72AD8ABA9D01097DAAD4E54B64A21D2479A5C5096EF314021F92B` |
+| 镜像 SHA256 | `B8393D4AB6050FCF09443CF06D5943FEC0DC605388E9817BF2D84D0A54ED793D` |
 | 压缩包 | `backup/momo9dual-iii.img.xz`，1.2 GiB |
-| 压缩包 SHA256 | `59e7f29afd587ec2c98f776c12a4a1456141f6acedbaa75b93d20ef26d3dae55` |
+| 压缩包 SHA256 | `94523e25932d7c791a1d8196868c6cd17570bce1a4d3fb8c8df44f4c532593bc` |
 | 制作日期 | 2026-11-28 |
 
 裸镜像**按整盘 dd**，从偏移 0 开始，包含 8 KB 处的 SPL、MBR、p1 FAT32 和 p2 ext4。
