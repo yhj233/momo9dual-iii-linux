@@ -1,6 +1,6 @@
 #!/bin/sh
 # 读取 Maemo rootfs 中 Xorg / dsme / hildon 的启动日志，定位欢迎向导后黑屏原因
-ADB="D:/AndroidSDK/platform-tools/adb.exe"
+ADB="${ADB:-adb}"
 MSYS_NO_PATHCONV=1 "$ADB" -s 914324d3444ef7e0909 shell "
 mount -t ext4 /dev/block/mmcblk0p2 /mnt/extroot 2>/dev/null
 echo '=== 1. Xorg 日志 (多个可能位置) ==='

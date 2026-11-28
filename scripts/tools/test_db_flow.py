@@ -34,8 +34,9 @@ print('db:', db_path())
 print('close stale dialog')
 put('req', json.dumps({'id': 0, 'ssid': ''}))
 
-print('activate TEST-SSID (needs a password)')
-subprocess.Popen(['nmcli', 'c', 'up', 'id', 'TEST-SSID'],
+_test_conn = os.environ.get("A23_WIFI_CONN", "TEST-SSID")
+print('activate %s (needs a password)' % _test_conn)
+subprocess.Popen(['nmcli', 'c', 'up', 'id', _test_conn],
                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(6)
 print('agent log:', tail(AGENT_LOG, 3))

@@ -1,7 +1,7 @@
 #!/bin/bash
 # 可靠方案：push 压缩包到 /data，设备端 xz -dc | dd 直写 p2
 set -e
-ADB="D:/AndroidSDK/platform-tools/adb.exe"
+ADB="${ADB:-adb}"
 export MSYS_NO_PATHCONV=1
 XZ_WIN="C:/Users/USER/AppData/Local/Temp/maemo_rootfs.img.xz"
 

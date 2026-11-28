@@ -6,7 +6,7 @@ set -e
 ROOT="C:/Users/USER/WorkBuddy/2026-11-20-19-12-22/images"
 UBOOT="$ROOT/kernel_out2/u-boot-sunxi-with-spl.bin"
 KDIR="$ROOT/kernel_out2"
-ADB="D:/AndroidSDK/platform-tools/adb.exe"
+ADB="${ADB:-adb}"
 
 export MSYS_NO_PATHCONV=1
 

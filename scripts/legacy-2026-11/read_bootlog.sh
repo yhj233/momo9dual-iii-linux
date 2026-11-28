@@ -1,6 +1,6 @@
 #!/bin/bash
 # 从 Android 挂载 SD 卡 p2，读取 Linux 启动日志定位桌面未启动原因
-ADB="D:/AndroidSDK/platform-tools/adb.exe"
+ADB="${ADB:-adb}"
 export MSYS_NO_PATHCONV=1
 
 echo "=== 挂载 p2 ==="

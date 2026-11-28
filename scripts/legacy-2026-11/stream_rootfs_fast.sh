@@ -1,6 +1,6 @@
 #!/bin/bash
 # 快速版：用 bs=1M 流式 dd Maemo rootfs 到 SD 卡 p2
-ADB=/mnt/d/AndroidSDK/platform-tools/adb.exe
+ADB="${ADB:-adb}"
 DEV=/dev/block/mmcblk0p2
 SRC=/tmp/maemo_rootfs.img
 

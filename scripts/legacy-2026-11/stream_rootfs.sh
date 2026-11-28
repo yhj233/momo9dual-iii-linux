@@ -1,7 +1,7 @@
 #!/bin/bash
 # 在 WSL root 下运行：把 Maemo rootfs 分区镜像流式 dd 到平板 SD 卡 p2
 # 源镜像已在 /tmp/maemo_rootfs.img (3608576 blocks * 512 = 1.7G)
-ADB=/mnt/d/AndroidSDK/platform-tools/adb.exe
+ADB="${ADB:-adb}"
 DEV=/dev/block/mmcblk0p2
 SRC=/tmp/maemo_rootfs.img
 

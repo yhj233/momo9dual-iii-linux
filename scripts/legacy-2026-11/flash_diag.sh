@@ -5,7 +5,7 @@ set -e
 
 ROOT="C:/Users/USER/WorkBuddy/2026-11-20-19-12-22/images"
 KDIR="$ROOT/kernel_out5"
-ADB="D:/AndroidSDK/platform-tools/adb.exe"
+ADB="${ADB:-adb}"
 export MSYS_NO_PATHCONV=1
 
 echo "=== 1. 检测设备 ==="
