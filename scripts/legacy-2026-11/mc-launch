@@ -1,0 +1,5 @@
+#!/bin/sh
+# phosh(chroot) 里的入口：跳回宿主机命名空间跑 MC 启动器。
+# 坑：本机内核没开 CONFIG_USER_NS，nsenter 不能带 -U；必须 setsid 脱离 phoc 会话。
+exec /usr/bin/nsenter -t 1 -m -p -r /usr/bin/setsid -f /bin/sh -c \
+    'exec /opt/mc/mc-beta173 >>/tmp/mc-launch.log 2>&1'

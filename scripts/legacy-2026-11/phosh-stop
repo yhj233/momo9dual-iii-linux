@@ -1,0 +1,19 @@
+#!/bin/sh
+# phosh-stop —— 停掉 phosh 并把画面还给 hildon
+set -u
+R=/opt/phosh/rootfs
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+pkill -f 'phoc -E' 2>/dev/null
+pkill -x phosh 2>/dev/null
+pkill -f 'dbus-run-session' 2>/dev/null
+sleep 1
+
+if command -v chvt >/dev/null 2>&1; then
+  chvt 1 2>/dev/null || true
+fi
+
+for m in dev/pts dev sys proc; do
+  mountpoint -q "$R/$m" && umount "$R/$m" 2>/dev/null
+done
+echo "phosh stopped"

@@ -1,0 +1,27 @@
+#!/bin/sh
+# hildon-start —— 切回 Maemo hildon 桌面（Xorg + hildon-desktop）
+# 开机默认是 phosh，需要老桌面时跑这个。
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+echo "停止 phosh ..."
+pkill -x phosh           2>/dev/null
+pkill -x phoc            2>/dev/null
+pkill -x phosh-autounloc 2>/dev/null
+for n in gsd-power gsd-color gsd-datetime gsd-media-keys gsd-rfkill gsd-xsettings gsd-keyboard; do
+  pkill -x "$n" 2>/dev/null
+done
+sleep 3
+
+# 网络交还 Maemo 自己的 icd2（phosh 下是 NetworkManager 独占网卡，两者不能共存）
+pkill -x NetworkManager 2>/dev/null
+pkill -x wpa_supplicant 2>/dev/null
+sleep 2
+rc-service icd2 start >/dev/null 2>&1
+
+chvt 2 2>/dev/null || true
+
+# 用 Maemo 自己的服务拉起 Xorg 和 hildon（等同开机时的 S02xorg / S02xsession）
+/etc/init.d/xorg start
+/etc/init.d/xsession start
+echo "hildon starting ... (XF86 日志 /tmp/Xorg.0.log)"

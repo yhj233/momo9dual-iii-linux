@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+
+description="starting Enlightenment Xsession"
+
+depend() {
+    need xorg mce
+    use ofono
+    keyword -timeout
+}
+
+start_pre() {
+    DISPLAY=:0 /usr/sbin/waitx
+}
+
+start() {
+    exec su - user /usr/local/bin/e-session
+}

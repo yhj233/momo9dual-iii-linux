@@ -1,0 +1,19 @@
+#!/bin/sh
+#
+# rc.local
+#
+# This script is executed at the end of each multiuser runlevel.
+
+[ -d /etc/boot.d ] && run-parts /etc/boot.d
+
+# USB gadget static IP for live ssh debug
+ip link set usb0 up 2>/dev/null
+ip addr add 192.168.7.2/24 dev usb0 2>/dev/null
+
+# Default desktop: Lomiri (Mir + QtMir, lima/Mali400 GLES2 hardware accelerated)
+# Fallbacks: /usr/local/bin/phosh-start | /usr/local/bin/hildon-start
+if [ -x /usr/local/bin/lomiri-start ]; then
+  ( sleep 20; /usr/local/bin/lomiri-start >/tmp/lomiri-boot.log 2>&1 ) &
+fi
+
+exit 0

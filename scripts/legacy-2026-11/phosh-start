@@ -1,0 +1,134 @@
+#!/bin/sh
+# phosh-start —— 运行 Debian armhf chroot 里的 phosh（Wayland/phoc）
+# hildon(Xorg) 会占用 DRM master 且不会自动释放，所以这里先让它退场（文件保留，用 hildon-start 可随时拉回）
+set -u
+R=/opt/phosh/rootfs
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+[ -d "$R" ] || { echo "rootfs 不存在: $R" >&2; exit 1; }
+
+mountpoint -q "$R/proc"    || mount -t proc proc "$R/proc"
+mountpoint -q "$R/sys"     || mount --bind /sys "$R/sys"
+mountpoint -q "$R/dev"     || mount --bind /dev "$R/dev"
+mountpoint -q "$R/dev/pts" || mount --bind /dev/pts "$R/dev/pts"
+mkdir -p "$R/run/udev"
+mountpoint -q "$R/run/udev" || mount --bind /run/udev "$R/run/udev"
+# system bus：NM / gsd-power 都要连（upower、logind 都在宿主 system bus 上）
+mkdir -p "$R/run/dbus"
+mountpoint -q "$R/run/dbus" || mount --bind /run/dbus "$R/run/dbus"
+mkdir -p "$R/run/user/0" "$R/tmp"
+chmod 700 "$R/run/user/0"
+cp -f /etc/resolv.conf "$R/etc/resolv.conf" 2>/dev/null
+cp -f /etc/hosts "$R/etc/hosts" 2>/dev/null
+
+# ---------- 网络 ----------
+# 这台机器的 WiFi 只能有一个主人。icd2(Maemo 原生) / wpa_supplicant / NetworkManager
+# 三者同时上会互相 reset 网卡，结果是接口 UP 却拿不到 IP、ping 不通、SSH 连不上
+# （2026-11-23 就是这样把设备弄"失联"的）。这里统一交给 NM。
+IFACE=$(ls /sys/class/net 2>/dev/null | grep '^wlx' | head -1)
+if [ -n "$IFACE" ]; then
+  # icd2 是 dsmetool -m -17 拉起的受监控进程：直接 kill 会被 dsme 立刻重生，
+  # 必须用 rc-service stop（内部走 dsmetool -k，解除监控）才能真正让它退场。
+  rc-service icd2 stop >/dev/null 2>&1
+  if pgrep -x icd2 >/dev/null 2>&1; then
+    pkill -x icd2 >/dev/null 2>&1 || true
+  fi
+  sleep 3
+  mkdir -p "$R/run/wpa_supplicant" "$R/run/NetworkManager"
+  ifconfig "$IFACE" up >/dev/null 2>&1
+
+  # NM 需要一个已经在 system bus 上注册的 supplicant，否则报 "Name owner lost"
+  if ! pgrep -x wpa_supplicant >/dev/null 2>&1; then
+    [ -f "$R/root/wpa.conf" ] && chroot "$R" /usr/sbin/wpa_supplicant -u -s -B -i "$IFACE" -D wext -c /root/wpa.conf >/dev/null 2>&1
+    sleep 3
+  fi
+  if ! pgrep -x NetworkManager >/dev/null 2>&1; then
+    setsid chroot "$R" /usr/sbin/NetworkManager --no-daemon >/tmp/nm.log 2>&1 < /dev/null &
+  fi
+
+  # 等 NM 拿到地址（最多 30s）。拿不到就走兜底，保证开机一定有网、SSH 一定回得来
+  i=0
+  while [ $i -lt 30 ]; do
+    ip -4 addr show "$IFACE" 2>/dev/null | grep -q 'inet ' && break
+    sleep 1
+    i=$((i + 1))
+  done
+  if ! ip -4 addr show "$IFACE" 2>/dev/null | grep -q 'inet '; then
+    echo "NM 未拿到地址，走兜底（裸 wpa_supplicant + dhclient）"
+    pkill -x NetworkManager >/dev/null 2>&1
+    pkill -x wpa_supplicant >/dev/null 2>&1
+    sleep 2
+    chroot "$R" /usr/sbin/wpa_supplicant -B -i "$IFACE" -D wext -c /root/wpa.conf >/dev/null 2>&1
+    sleep 6
+    dhclient -4 -nw "$IFACE" >/dev/null 2>&1
+  fi
+fi
+
+# hildon 的 Xorg 即使被切到后台也不会 drop DRM master，phoc 就抢不到。
+# 已确认 phosh 是主桌面，这里让它退场（只停进程，不动文件）。
+if pgrep -x Xorg >/dev/null 2>&1; then
+  echo "停止 hildon(Xorg) 以释放 DRM master ..."
+  pkill -x Xorg 2>/dev/null || true
+  sleep 3
+fi
+
+# 切到空闲 VT，让前台 VT 不再是 X 的
+if command -v chvt >/dev/null 2>&1; then
+  chvt 3 2>/dev/null || true
+  sleep 1
+fi
+
+# seatd 提供 seat/session，wlroots 才会激活 libinput（chroot 里没有 logind）
+if ! pgrep -x seatd >/dev/null 2>&1; then
+  chroot "$R" /usr/sbin/seatd -g root >/tmp/seatd.log 2>&1 &
+  sleep 1
+fi
+
+cat > "$R/run/start-phosh.sh" <<'EOF'
+#!/bin/bash
+export XDG_RUNTIME_DIR=/run/user/0
+export LIBSEAT_BACKEND=seatd
+export SEATD_SOCK=/run/seatd.sock
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Phosh
+export HOME=/root
+export WLR_RENDERER=gles2
+export PATH=/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
+mkdir -p /run/user/0
+chmod 700 /run/user/0
+
+# 顺序很关键：
+#  1) 先起 phoc（合成器），它创建 Wayland socket
+#  2) 等 socket 就绪后再拉 gsd-* —— 它们链接了 GTK3，没有可用的 display 会直接
+#     报 "Cannot open display" 秒退，亮度滑块因此一直没反应
+exec dbus-run-session -- bash -c '
+  /usr/bin/phoc -E /usr/libexec/phosh &
+  PHOC=$!
+  for i in $(seq 1 100); do
+    [ -S /run/user/0/wayland-0 ] && break
+    sleep 0.2
+  done
+  # 等 phosh 本体起来（phoc 的 output/输入都就绪），否则 gsd-* 里的 GTK 初始化会失败
+  # 冷启动时 phosh 可能要 60s+，这里给到 120s
+  for i in $(seq 1 600); do
+    pgrep -x phosh >/dev/null 2>&1 && break
+    sleep 0.2
+  done
+  sleep 3
+  export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0}
+  export GDK_BACKEND=wayland
+  unset DISPLAY
+  /usr/local/bin/phosh-autounlock.sh >/dev/null 2>&1 &
+  /usr/libexec/gsd-power      >/tmp/gsd-power.log 2>&1 &
+  /usr/libexec/gsd-color      >/tmp/gsd-color.log 2>&1 &
+  /usr/libexec/gsd-xsettings  >/tmp/gsd-xsettings.log 2>&1 &
+  /usr/libexec/gsd-datetime   >/tmp/gsd-datetime.log 2>&1 &
+  /usr/libexec/gsd-media-keys >/tmp/gsd-media-keys.log 2>&1 &
+  /usr/libexec/gsd-rfkill     >/tmp/gsd-rfkill.log 2>&1 &
+  wait $PHOC
+'
+EOF
+chmod +x "$R/run/start-phosh.sh"
+
+setsid chroot "$R" /run/start-phosh.sh > /tmp/phosh.log 2>&1 &
+echo "phosh starting (pid $!)  日志: /tmp/phosh.log"

@@ -1,0 +1,6 @@
+http://archive.devuan.org/merged/pool/DEBIAN/main/e/efl/libelementary-data_1.21.1-5_all.deb|14063220
+http://archive.devuan.org/merged/pool/DEBIAN/main/e/efl/libelementary1_1.21.1-5_armhf.deb|1041608
+http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/e/e17/enlightenment-data_0.22.4-2+deb10u1_all.deb|21868472
+http://archive.devuan.org/merged/pool/DEBIAN/main/e/efl/libembryo-bin_1.21.1-5_armhf.deb|89880
+http://archive.devuan.org/merged/pool/DEBIAN/main/e/efl/libedje-bin_1.21.1-5_armhf.deb|201000
+http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/e/e17/enlightenment_0.22.4-2+deb10u1_armhf.deb|2074664

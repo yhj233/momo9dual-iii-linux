@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Minecraft Beta 1.7.3
+Comment=Minecraft Java Edition Beta 1.7.3 (lima GL 2.1 + Xorg)
+Exec=/usr/local/bin/mc-launch
+Icon=mc
+Terminal=false
+StartupNotify=true
+Type=Application
+Categories=Game;

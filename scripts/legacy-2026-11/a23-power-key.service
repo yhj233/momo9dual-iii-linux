@@ -1,0 +1,15 @@
+[Unit]
+Description=A23 power key (short=lock, long=power menu)
+After=systemd-logind.service
+Wants=systemd-logind.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/a23-power-key.py
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

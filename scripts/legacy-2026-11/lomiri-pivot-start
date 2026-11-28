@@ -1,0 +1,81 @@
+#!/bin/sh
+# lomiri-pivot-start —— 让 Lomiri 原生运行在 bookworm 根下（不调用 chroot）
+#
+# 原理：unshare -m 建独立 mount namespace，在其中 pivot_root 到 bookworm。
+#   - 新根 = /opt/phosh/rootfs（bookworm 12.15 / glibc 2.36），Lomiri 路径全标准
+#   - 老根 = /.oldroot（beowulf + hildon），文件一个不动，仅作应急入口
+#   - 宿主 namespace 完全不受影响：SSH / 网络 / hildon 进程照常
+#   - 失败时退出 namespace 即自动恢复，也可直接跑 lomiri-start 回 chroot 版
+#
+# 回退：/usr/local/bin/lomiri-start （原 chroot 版，已知可用）
+set -u
+R=/opt/phosh/rootfs
+LOG=/tmp/lomiri-native.log
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+[ -d "$R/usr/bin/lomiri" ] || [ -f "$R/usr/bin/lomiri" ] || { echo "bookworm rootfs 缺失: $R" >&2; exit 1; }
+
+# 1) 彻底清场：chroot 版 lomiri + 上次 native 实验残留的 ld-linux wrapper 进程
+for p in lomiri phosh phoc squeekboard swaybg Xorg \
+         gsd-power gsd-color gsd-xsettings gsd-datetime gsd-media-keys gsd-rfkill \
+         phosh-autounlock dconf-service mission-control-5; do
+  pkill -x "$p" 2>/dev/null || true
+done
+pkill -f 'dbus-run-session.*lomiri' 2>/dev/null || true
+pkill -f 'ld-linux-armhf.*(lomiri|telepathy|telephony|dconf|thumbnailer)' 2>/dev/null || true
+sleep 3
+
+# 2) Mir 走 Linux VT，切到空闲 VT 避免和登录控制台抢 framebuffer
+command -v chvt >/dev/null 2>&1 && chvt 3 2>/dev/null || true
+sleep 1
+
+# 3) 在隔离 mount namespace 里 pivot_root，然后原生启动 Lomiri。
+#    重定向由外层 shell 完成，指向宿主 /tmp，pivot 后日志仍写得到。
+setsid unshare -m /bin/bash -c '
+  set -u
+  R=/opt/phosh/rootfs
+  mount --make-rprivate /
+  # 关键：新根必须自己是一个挂载点，否则 pivot_root 报 Device or resource busy
+  mountpoint -q "$R" || mount --bind "$R" "$R"
+  mount --make-rprivate "$R"
+
+  # 强制重挂内核伪文件系统。注意：chroot 版脚本此前挂过一份精简的 devtmpfs
+  # （没有 /dev/dri），mountpoint 判断会误以为已就绪，必须先 umount 再绑宿主的完整 /dev。
+  umount "$R/dev" 2>/dev/null || true
+  umount "$R/proc" 2>/dev/null || true
+  umount "$R/sys" 2>/dev/null || true
+  umount "$R/dev/pts" 2>/dev/null || true
+  mount --bind /dev "$R/dev"
+  mount -t proc proc "$R/proc"
+  mount --bind /sys "$R/sys"
+  mkdir -p "$R/dev/pts" "$R/run/udev" "$R/run/dbus" "$R/run/pulse" "$R/run/user/0" "$R/tmp"
+  mount --bind /dev/pts "$R/dev/pts"
+  mount --bind /run/udev "$R/run/udev"
+  mount --bind /run/dbus "$R/run/dbus"
+  # 宿主的 pulseaudio 以 system mode 在跑，把 socket 接进新根，Lomiri 才能出声
+  mount --bind /run/pulse "$R/run/pulse"
+  chmod 700 "$R/run/user/0"
+
+  # DNS / hosts 从宿主同步进来
+  cp -f /etc/resolv.conf "$R/etc/resolv.conf" 2>/dev/null || true
+  cp -f /etc/hosts "$R/etc/hosts" 2>/dev/null || true
+
+  mkdir -p "$R/.oldroot"
+  cd "$R" || exit 1
+  pivot_root . .oldroot || { echo "PIVOT_FAILED" >&2; exit 1; }
+  echo "PIVOT_OK root=$(cat /etc/debian_version) old=$(cat /.oldroot/etc/devuan_version 2>/dev/null)"
+
+  # 现在 / 是 bookworm 原生根，所有路径都是标准的，无需 wrapper / 软链 / 环境变量 hack
+  export HOME=/root
+  export XDG_RUNTIME_DIR=/run/user/0
+  export XDG_SESSION_TYPE=wayland
+  export XDG_CURRENT_DESKTOP=Lomiri
+  export QT_QPA_PLATFORM=wayland-egl
+  export WAYLAND_DISPLAY=wayland-0
+  export PULSE_SERVER=unix:/run/pulse/native
+  export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+  exec /usr/bin/dbus-run-session -- /usr/bin/lomiri --mode=full-shell
+' > "$LOG" 2>&1 < /dev/null &
+
+echo "原生 Lomiri（pivot_root）启动中 pid=$!  日志: $LOG"
+echo "回退: /usr/local/bin/lomiri-start"

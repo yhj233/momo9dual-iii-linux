@@ -79,4 +79,13 @@ USB 口通过 gadget 提供 CDC ACM 串口（`console=ttyGS0,115200`），Window
 
 串口控制台登录 `root`，密码见本地密码记录（不写进仓库）。
 
-`sshd` 对 root 只允许公钥登录，密码只用于串口控制台。
+`sshd` 已显式放开 root 密码登录，配置文件是
+`/etc/ssh/sshd_config.d/99-a23-rootlogin.conf`：
+
+```
+PermitRootLogin yes
+PasswordAuthentication yes
+```
+
+Debian 默认的 `prohibit-password`（只认公钥）在装机阶段被 `authorized_keys` 误删时
+会把人一起锁在门外，只能靠串口救场，所以直接放开。密码与串口控制台一致。

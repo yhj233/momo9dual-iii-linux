@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=wiliwili
+Name[zh_CN]=wiliwili
+Comment=Bilibili client
+Comment[zh_CN]=B 站客户端
+Exec=/usr/local/bin/wiliwili-launch
+Icon=wiliwili
+Terminal=false
+StartupNotify=true
+Type=Application
+Categories=AudioVideo;Video;Player;Network;
+Keywords=bilibili;video;

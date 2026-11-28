@@ -1,0 +1,6 @@
+#!/bin/sh
+# dbus activation 用：phosh 点键盘图标时若 squeekboard 没跑，由这里拉起
+export XDG_RUNTIME_DIR=/run/user/0
+export WAYLAND_DISPLAY=wayland-0
+export HOME=/root
+exec /usr/bin/squeekboard

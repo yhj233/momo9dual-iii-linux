@@ -1,0 +1,210 @@
+#!/bin/sh
+# Minecraft Beta 1.7.3 启动器（A23 / lima GL 2.1 / Xorg 独占 KMS）
+#
+# 思路和 wiliwili-kms 一致：phoc 一直占着 DRM master，所以先让桌面退场，
+# 用一个最简 Xorg（modesetting + card2 + 软件光标）把 lima 的 GL 2.1 端出来，
+# 跑完再按原路径把 phosh 拉回来。
+#
+# 已踩过的坑：
+#   1) 硬件光标：X 报的 best-cursor-size 是 0，LWJGL 拿它建 0x0 pixmap 会 BadValue，
+#      所以 Xorg 必须开 SWcursor（见 xorg-mc.conf）。
+#   2) 窗口尺寸：Beta 1.7.3 把窗口写死 854x480，面板只有 800 宽，
+#      启动后注入一次 F11 切全屏；没键盘只能程序化注入。
+#   3) 画质：viewDistance 的语义是 0=Far(16 区块) 1=Normal(8) 2=Short(4) 3=Tiny(2)，
+#      数字越大视距越近。默认 0 就是最卡的一档，必须显式压下来。
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+MC_DIR=/opt/mc
+LOG=$MC_DIR/last-run.log
+: >"$LOG"
+exec >>"$LOG" 2>&1
+
+echo "=== $(date '+%F %T') Minecraft Beta 1.7.3 start ==="
+
+# ---------- 画质档 ----------
+# 改 /root/.mc-profile 一个词即可换档，不用进游戏菜单点：
+#   tiny   2 区块，最省，但看得近
+#   short  4 区块，平衡（默认）
+#   normal 8 区块，好看但很吃 GPU
+#   far    16 区块，别用，这机器扛不住
+PROFILE=$(tr -d ' \t\r\n' </root/.mc-profile 2>/dev/null)
+[ -n "$PROFILE" ] || PROFILE=short
+case "$PROFILE" in
+    tiny)   VD=3; FG=false ;;
+    short)  VD=2; FG=false ;;
+    normal) VD=1; FG=true  ;;
+    far)    VD=0; FG=true  ;;
+    *)      VD=2; FG=false; PROFILE=short ;;
+esac
+
+MC_OPTS=/root/.minecraft/options.txt
+if [ -f "$MC_OPTS" ]; then
+    # 只覆盖与性能相关的几项，键名、手感、按键表全部保留
+    for kv in "viewDistance:$VD" "fancyGraphics:$FG" "advancedOpengl:false" \
+              "fpsLimit:2" "bobView:false" "anaglyph3d:false"; do
+        k=${kv%%:*}
+        if grep -q "^$k:" "$MC_OPTS"; then
+            sed -i "s|^$k:.*|$kv|" "$MC_OPTS"
+        else
+            echo "$kv" >>"$MC_OPTS"
+        fi
+    done
+
+    # 难度：0=和平。和平难度会立刻清除已生成的敌对生物。
+    # 实测视野里堆到 600+ 实体时帧率会崩到 1~3 fps，
+    # 想恢复就把这个文件删掉或写成 2。
+    DIFF=$(tr -d ' \t\r\n' </root/.mc-difficulty 2>/dev/null)
+    case "$DIFF" in
+        0|1|2|3)
+            if grep -q "^difficulty:" "$MC_OPTS"; then
+                sed -i "s|^difficulty:.*|difficulty:$DIFF|" "$MC_OPTS"
+            else
+                echo "difficulty:$DIFF" >>"$MC_OPTS"
+            fi
+            echo "难度=$DIFF"
+            ;;
+    esac
+
+    echo "画质档=$PROFILE viewDistance=$VD fancyGraphics=$FG"
+else
+    echo "警告：$MC_OPTS 不存在，沿用游戏默认（会很卡）"
+fi
+
+# ---------- JVM ----------
+# 462MB 总内存，swap 是 zram（压缩后仍占物理内存），实测跑满时
+# swap 127M 全用尽、available 只剩十几 MB，系统在疯狂换页——这本身就是"卡"的主因。
+# 所以堆必须比机器"名义上"能给的更保守：峰值 224MB，够 Beta 1.7.3 在
+# 4 区块视距下跑，又不会把整套系统挤进 swap。
+JAVA_OPTS="-Xms160M -Xmx224M -Xmn48M -XX:+UseSerialGC -XX:MaxMetaspaceSize=48M -XX:-UsePerfData"
+CP="$MC_DIR/minecraft.jar:/usr/share/java/lwjgl.jar:/usr/share/java/lwjgl_util.jar"
+
+# ---------- 渲染后端 ----------
+# 一个词切换：/root/.mc-render
+#   hw  lima 硬件（默认，但 Beta 1.7.3 走 GL 1.x display list，lima 会退回
+#       CPU 端重放顶点，实测只有 3 fps）
+#   sw  llvmpipe 软件渲染（走 X 的 DRISWRAST，用 SIMD 光栅化 + 双核并行）
+
+RENDER=$(tr -d ' \t\r\n' </root/.mc-render 2>/dev/null)
+case "$RENDER" in
+    sw)
+        export LIBGL_ALWAYS_SOFTWARE=1
+        export LP_NUM_THREADS=2
+        echo "渲染器=llvmpipe(软件, 2 线程)"
+        ;;
+    *)
+        export LIBGL_ALWAYS_SOFTWARE=0
+        echo "渲染器=lima(硬件)"
+        ;;
+esac
+
+# 关掉 vsync 等待：错过一次 vblank 会白等一帧，低帧率下体感更卡
+export __GL_SYNC_TO_VBLANK=0
+export vblank_mode=0
+
+# ---------- 让出 DRM ----------
+phosh_was_running=0
+if pgrep -x phoc >/dev/null 2>&1 || pgrep -x phosh >/dev/null 2>&1; then
+    phosh_was_running=1
+    echo "暂停 phosh 以让出 DRM ..."
+    pkill -x phosh 2>/dev/null
+    pkill -x phoc  2>/dev/null
+    for n in gsd-power gsd-color gsd-datetime gsd-media-keys gsd-rfkill gsd-xsettings gsd-keyboard; do
+        pkill -x "$n" 2>/dev/null
+    done
+    sleep 3
+fi
+
+chvt 2 2>/dev/null || true
+sleep 1
+
+# ---------- 腾内存 ----------
+# phosh 退场后 page cache 里还压着一堆桌面/浏览器留下的脏页，
+# 这些在内存紧张时会被反复换出换入，直接丢掉能立刻多出几十 MB 可用内存。
+sync
+echo 3 >/proc/sys/vm/drop_caches 2>/dev/null || true
+# 换出倾向调低：宁可丢 page cache，也别把 JVM 堆推到 zram 里
+echo 20 >/proc/sys/vm/swappiness 2>/dev/null || true
+free -m | head -3
+
+# ---------- 起 Xorg ----------
+rm -f /tmp/.X0-lock
+Xorg :0 -noreset -nolisten tcp -novtswitch \
+     -config "$MC_DIR/xorg-mc.conf" -logfile /tmp/xorg-mc.log &
+XPID=$!
+for i in $(seq 1 40); do
+    [ -S /tmp/.X11-unix/X0 ] && break
+    sleep 0.5
+done
+if [ ! -S /tmp/.X11-unix/X0 ]; then
+    echo "Xorg 没起来，看 /tmp/xorg-mc.log"
+    tail -5 /tmp/xorg-mc.log 2>/dev/null
+fi
+
+# ---------- 可选：低分辨率渲染 + 放大 ----------
+# lima 是 tile-based 渲染器，每帧要按 tile 逐块重放全部几何。
+# 800x480 拆成 64x64 的 tile 是 13x8=104 块，400x240 只有 7x4=28 块，
+# 顶点重放量直接降到 1/4 左右——对这类 GPU 是比"减视距"更狠的杠杆。
+# 代价是画面放大 2 倍会糊。改 /root/.mc-res：native（默认）/ half
+RES_MODE=$(tr -d ' \t\r\n' </root/.mc-res 2>/dev/null)
+case "$RES_MODE" in
+    half)
+        MC_OUT=$(DISPLAY=:0 xrandr 2>/dev/null | awk '/ connected/{print $1; exit}')
+        if [ -n "$MC_OUT" ]; then
+            if DISPLAY=:0 xrandr --output "$MC_OUT" --scale-from 400x240 >>"$LOG" 2>&1 &&
+               DISPLAY=:0 xrandr --fb 400x240 >>"$LOG" 2>&1; then
+                echo "渲染分辨率=400x240 -> 放大 2x ($MC_OUT)"
+            else
+                echo "xrandr 缩放失败，维持 800x480"
+                DISPLAY=:0 xrandr --output "$MC_OUT" --scale-from 800x480 >>"$LOG" 2>&1
+                DISPLAY=:0 xrandr --fb 800x480 >>"$LOG" 2>&1
+            fi
+        else
+            echo "没找到 xrandr 输出，维持原生分辨率"
+        fi
+        ;;
+    *)
+        echo "渲染分辨率=800x480(原生)"
+        ;;
+esac
+
+# ---------- 跑游戏 ----------
+cd "$MC_DIR" || exit 1
+DISPLAY=:0 java $JAVA_OPTS \
+    -Djava.library.path=/usr/lib/jni \
+    -cp "$CP" \
+    net.minecraft.client.Minecraft &
+JPID=$!
+
+# 没有键盘也没有 WM，游戏里退不出来：用物理电源键当退出键
+python3 "$MC_DIR/power-exit.py" &
+PWRPID=$!
+
+# ---------- 切全屏 ----------
+i=0
+while [ $i -lt 30 ]; do
+    kill -0 $JPID 2>/dev/null || break
+    DISPLAY=:0 python3 "$MC_DIR/mc-fullscreen.py"
+    fsrc=$?
+    [ $fsrc -eq 0 ] && { echo "已全屏 800x480"; break; }
+    i=$((i + 1))
+    sleep 2
+done
+
+wait $JPID
+rc=$?
+kill $PWRPID 2>/dev/null
+echo "=== java exit rc=$rc ($(date '+%F %T')) ==="
+
+# ---------- 收尾 ----------
+kill $XPID 2>/dev/null
+sleep 2
+pkill -x Xorg 2>/dev/null
+
+if [ "$phosh_was_running" = "1" ]; then
+    # 必须清空环境并脱离会话，否则 phoc 会继承 WAYLAND_DISPLAY 去选 wayland 后端
+    setsid env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root \
+        /usr/local/bin/phosh-start >/tmp/phosh-relaunch.log 2>&1 </dev/null &
+else
+    chvt 3 2>/dev/null || true
+fi
+exit $rc

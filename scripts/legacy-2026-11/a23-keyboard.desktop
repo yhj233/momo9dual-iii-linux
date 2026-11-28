@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Screen Keyboard
+Name[zh_CN]=屏幕键盘
+Comment=Show or hide the on-screen keyboard
+Comment[zh_CN]=显示或隐藏屏幕键盘
+Exec=/usr/local/bin/a23-keyboard-toggle.sh
+Icon=preferences-desktop-keyboard
+Terminal=false
+Categories=Utility;System;
+NoDisplay=false
+X-Lomiri-ShowInLauncher=true

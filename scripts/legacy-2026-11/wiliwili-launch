@@ -1,0 +1,18 @@
+#!/bin/sh
+# wiliwili-launch — Lomiri desktop entry point (single root + systemd).
+#
+# The KMS build needs the DRM master, which lomiri.service holds.  Run the
+# launcher as a transient systemd unit so stopping lomiri to release DRM
+# cannot kill wiliwili along with the service cgroup.
+LOG=/tmp/wl-launch.log
+{
+    echo "==== $(date '+%F %T') tap wiliwili ===="
+    echo "uid=$(id -u)"
+} >>"$LOG" 2>&1
+
+if systemctl is-active --quiet wiliwili-kms 2>/dev/null; then
+    echo "already running" >>"$LOG"
+    exit 0
+fi
+
+exec /usr/bin/systemd-run --unit=wiliwili-kms --collect /usr/local/bin/wiliwili-kms

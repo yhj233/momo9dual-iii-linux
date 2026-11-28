@@ -1,0 +1,13 @@
+http://archive.devuan.org/merged/pool/DEBIAN/main/p/poppler-data/poppler-data_0.4.9-2_all.deb
+http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/c/cups/libcups2_2.2.10-6+deb10u10_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/c/cups/libcupsimage2_2.2.10-6+deb10u10_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/p/poppler/libpoppler82_0.71.0-5+deb10u3_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/p/poppler/libpoppler-cpp0v5_0.71.0-5+deb10u3_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/libr/libraw/libraw19_0.19.2-2+deb10u4_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/g/ghostscript/libgs9-common_9.27~dfsg-2+deb10u9_all.deb
+http://archive.devuan.org/merged/pool/DEBIAN/main/i/ijs/libijs-0.35_0.35-14_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN/main/j/jbig2dec/libjbig2dec0_0.16-1+deb10u1_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN/main/libp/libpaper/libpaper1_1.1.28_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/g/ghostscript/libgs9_9.27~dfsg-2+deb10u9_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN/main/libs/libspectre/libspectre1_0.2.8-1_armhf.deb
+http://archive.devuan.org/merged/pool/DEBIAN/main/e/efl/libevas-loaders_1.21.1-5_armhf.deb

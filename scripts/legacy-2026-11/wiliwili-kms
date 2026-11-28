@@ -1,0 +1,79 @@
+#!/bin/sh
+# wiliwili-kms — KMS 直通启动器（A23 平板，单根 systemd + Lomiri）
+#
+# 用法:
+#   wiliwili-kms          # 用配置里的分辨率（默认 800x480）
+#   wiliwili-kms 480      # 800x480 原生
+#   wiliwili-kms 450      # 800x450
+#   wiliwili-kms 360      # 640x360（最快）
+#
+# 原理: Lomiri(Mir) 一直占着 DRM master，所以先停掉 lomiri.service 让出 card0；
+#       wiliwili 退出时再把它拉起来，回到桌面而不是停在黑屏/tty。
+#       本脚本由 wiliwili-launch 通过 systemd-run 启动，位于独立 cgroup，
+#       因此停 lomiri 不会把它一起杀掉。
+
+set -u
+BIN=${WILIWILI_BIN:-/opt/wiliwili/wiliwili}
+CFG=${WILIWILI_CFG:-/root/.config/wiliwili/wiliwili_config.json}
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LD_LIBRARY_PATH=/opt/wiliwili/lib
+
+case "${1:-}" in
+  480) SIZE="800x480"; shift ;;
+  450) SIZE="800x450"; shift ;;
+  360) SIZE="640x360"; shift ;;
+  "")  SIZE="" ;;
+  *[!0-9]*) : ;;
+  *)   echo "未知档位: $1（可用 480 / 450 / 360）" >&2; exit 2 ;;
+esac
+
+if [ -n "$SIZE" ] && [ -f "$CFG" ]; then
+  python3 - "$CFG" "$SIZE" <<'PY'
+import json, sys
+cfg, size = sys.argv[1], sys.argv[2]
+try:
+    d = json.load(open(cfg))
+except Exception:
+    sys.exit(0)
+d.setdefault('setting', {})['home_window_state'] = '0,%s,0x0' % size
+json.dump(d, open(cfg, 'w'), ensure_ascii=False, indent=2)
+PY
+fi
+
+export SDL_VIDEODRIVER=kmsdrm
+# 触摸量程已在内核 DTB 里修正（touchscreen-size-x/y = 970x628），这里不再覆盖。
+#
+# UI 布局基准宽度：borealis 默认按 1280 布局，800 宽屏会压到 62.5%，字发虚。
+# 800 => windowScale = 1.0（元素最大、字最清楚），实测观感最好。
+export WILIWILI_BASE_WIDTH=${WILIWILI_BASE_WIDTH:-800}
+# 注意：不要设 MESA_LOADER_DRIVER_OVERRIDE。A23 + lima 上会让 Mesa 选错驱动，
+# EGL 拿不到上下文 -> nvgCreateFont 空指针崩溃。
+export HOME=/root
+export XDG_CONFIG_HOME=/root/.config
+export XDG_CACHE_HOME=/root/.cache
+export XDG_RUNTIME_DIR=/tmp/xdg-root
+mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null && chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
+
+cd /opt/wiliwili 2>/dev/null || true
+
+LOG=/tmp/wiliwili-kms.log
+echo "==== $(date '+%F %T') start ====" >>"$LOG"
+
+cleanup() {
+    echo "==== $(date '+%F %T') restore lomiri ====" >>"$LOG"
+    systemctl reset-failed lomiri >>"$LOG" 2>&1
+    systemctl start lomiri >>"$LOG" 2>&1
+}
+trap cleanup EXIT
+trap 'exit 143' INT TERM
+
+# ---------- 让出 DRM ----------
+systemctl stop lomiri >>"$LOG" 2>&1
+sleep 2
+
+"$BIN" "$@"
+rc=$?
+echo "wiliwili exit rc=$rc" >>"$LOG"
+
+# trap 里的 cleanup 会拉起 lomiri
+exit $rc

@@ -1,0 +1,12 @@
+﻿
+root@devuan-sunxi:~# 
+[logged in = True]
+rm -f /tmp/r.b64 /tmp/r.sh; : > /tmp/r.b64
+root@devuan-sunxi:~# echo c3luYwplY2hvICJyZWJvb3Rpbmcgbm93IgpyZWJvb3QK >> /tmp/r.b64
+root@devuan-sunxi:~# base64 -d /tmp/r.b64 > /tmp/r.sh && echo B64OK
+B64OK
+root@devuan-sunxi:~# sh /tmp/r.sh 2>&1
+rebooting now
+
+Broadcast message from root@devuan-sunxi (ttyGS0) (Sun Nov 22 14:41:30 2026):The system is going down for reboot NOW!
+root@devuan-sunxi:~# 

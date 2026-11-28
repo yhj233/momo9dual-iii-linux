@@ -1,0 +1,37 @@
+#!/bin/sh
+# lomiri-native-start —— 实验：不调用 chroot()，用 chroot 里的 ld.so + 库直接跑 Lomiri
+# 现有 lomiri-start（chroot 版）保留作为回退
+set -u
+R=/opt/phosh/rootfs
+LIBPATH="$R/lib/arm-linux-gnueabihf:$R/usr/lib/arm-linux-gnueabihf:$R/usr/lib/arm-linux-gnueabihf/pulseaudio:$R/usr/lib/arm-linux-gnueabihf/lomiri"
+
+# 清场
+for p in lomiri phosh phoc squeekboard swaybg Xorg \
+         gsd-power gsd-color gsd-xsettings gsd-datetime gsd-media-keys gsd-rfkill \
+         phosh-autounlock; do
+  pkill -x "$p" 2>/dev/null || true
+done
+sleep 3
+chvt 3 2>/dev/null || true
+sleep 1
+
+# Qt / QML / Mir 都从 rootfs 里找，但进程运行在宿主 namespace
+export HOME=/root
+export XDG_RUNTIME_DIR=/run/user/0
+export XDG_SESSION_TYPE=mir
+export XDG_CURRENT_DESKTOP=Lomiri
+export XDG_DATA_DIRS="/usr/local/share:$R/usr/share:/usr/share"
+export XDG_CONFIG_DIRS="$R/etc/xdg:/etc/xdg"
+export LOMIRI_SOURCE_DIR="$R/usr/share/lomiri"
+export QT_PLUGIN_PATH="$R/usr/lib/arm-linux-gnueabihf/qt5/plugins"
+export QML2_IMPORT_PATH="$R/usr/lib/arm-linux-gnueabihf/qt5/qml:$R/usr/lib/arm-linux-gnueabihf/lomiri/qml"
+export QML_IMPORT_PATH="$QML2_IMPORT_PATH"
+export MIR_SERVER_PLATFORM_PATH="$R/usr/lib/arm-linux-gnueabihf/mir/server-platform"
+export PULSE_SERVER=unix:/var/run/pulse/native
+
+setsid dbus-run-session -- \
+  "$R/lib/ld-linux-armhf.so.3" --library-path "$LIBPATH" \
+  "$R/usr/bin/lomiri" --mode=full-shell \
+  > /tmp/lomiri-native.log 2>&1 < /dev/null &
+
+echo "lomiri-native starting (pid $!)  日志: /tmp/lomiri-native.log"

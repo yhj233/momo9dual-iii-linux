@@ -1,0 +1,34 @@
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  enlightenment-data libecore-audio1 libecore-bin libecore-con1
+  libecore-drm2-1 libecore-evas1 libecore-fb1 libecore-file1 libecore-imf1
+  libecore-input1 libecore-ipc1 libecore-wl2-1 libecore-x1 libecore1 libector1
+  libedje-bin libedje1 libeet1 libeeze1 libefreet-bin libefreet1a libeina1a
+  libeio1 libelementary-data libelementary1 libelocation1 libelput1
+  libembryo-bin libembryo1 libemile1 libemotion1 libethumb-client-bin
+  libethumb-client1 libethumb1 libevas1 libevas1-engines-wayland
+  libevas1-engines-x libgif7 libibus-1.0-5 libluajit-5.1-2
+  libluajit-5.1-common libscim8v5
+Recommended packages:
+  pm-utils libevas-loaders libevas1-engines-drm libevas1-engines-fb
+The following NEW packages will be installed:
+  enlightenment enlightenment-data libecore-audio1 libecore-bin libecore-con1
+  libecore-drm2-1 libecore-evas1 libecore-fb1 libecore-file1 libecore-imf1
+  libecore-input1 libecore-ipc1 libecore-wl2-1 libecore-x1 libecore1 libector1
+  libedje-bin libedje1 libeet1 libeeze1 libefreet-bin libefreet1a libeina1a
+  libeio1 libelementary-data libelementary1 libelocation1 libelput1
+  libembryo-bin libembryo1 libemile1 libemotion1 libethumb-client-bin
+  libethumb-client1 libethumb1 libevas1 libevas1-engines-wayland
+  libevas1-engines-x libgif7 libibus-1.0-5 libluajit-5.1-2
+  libluajit-5.1-common libscim8v5
+0 upgraded, 43 newly installed, 0 to remove and 103 not upgraded.
+Need to get 39.3 MB/44.0 MB of archives.
+After this operation, 67.9 MB of additional disk space will be used.
+'http://archive.devuan.org/merged/pool/DEBIAN/main/e/efl/libelementary-data_1.21.1-5_all.deb' libelementary-data_1.21.1-5_all.deb 14063220 MD5Sum:b84527c906bffef16ebca19775117473
+'http://archive.devuan.org/merged/pool/DEBIAN/main/e/efl/libelementary1_1.21.1-5_armhf.deb' libelementary1_1.21.1-5_armhf.deb 1041608 MD5Sum:aff2032ccfffd55fd7be5492b140f423
+'http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/e/e17/enlightenment-data_0.22.4-2+deb10u1_all.deb' enlightenment-data_0.22.4-2+deb10u1_all.deb 21868472 MD5Sum:f7cc53334fd22a7e6ffb14f634991c4b
+'http://archive.devuan.org/merged/pool/DEBIAN/main/e/efl/libembryo-bin_1.21.1-5_armhf.deb' libembryo-bin_1.21.1-5_armhf.deb 89880 MD5Sum:8e55710483c8754ad4ffea73e773d367
+'http://archive.devuan.org/merged/pool/DEBIAN/main/e/efl/libedje-bin_1.21.1-5_armhf.deb' libedje-bin_1.21.1-5_armhf.deb 201000 MD5Sum:3bcaff2fa674ad24a988231875a1014e
+'http://archive.devuan.org/merged/pool/DEBIAN-SECURITY/updates/main/e/e17/enlightenment_0.22.4-2+deb10u1_armhf.deb' enlightenment_0.22.4-2+deb10u1_armhf.deb 2074664 MD5Sum:2cb7ef828241978d55c585dfbb8ed12d

@@ -1,0 +1,26 @@
+[Unit]
+Description=A23 on-screen keyboard (GTK + wtype)
+After=lomiri.service
+Wants=lomiri.service
+StartLimitIntervalSec=30
+StartLimitBurst=3
+
+[Service]
+Type=simple
+# Do NOT share Lomiri's dbus-run-session bus: a GTK app registering its app_id
+# on the same bus makes QtMir treat the surface as ownerless (parentSurface=
+# nullptr) -> QObject::connect invalid parameter -> SIGABRT.  Clear it so the
+# keyboard window gets its own identity, exactly like a manual launch.
+Environment=DBUS_SESSION_BUS_ADDRESS=
+Environment=XDG_RUNTIME_DIR=/run/lomiri
+Environment=WAYLAND_DISPLAY=wayland-0
+Environment=GDK_BACKEND=wayland
+Environment=HOME=/root
+ExecStartPre=/bin/sleep 12
+ExecStart=/usr/bin/python3 /usr/local/bin/a23-softkeyboard.py
+Restart=on-failure
+RestartSec=3
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

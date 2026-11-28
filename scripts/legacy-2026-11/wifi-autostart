@@ -1,0 +1,40 @@
+#!/bin/sh
+# wifi-autostart —— 开机自动连 WiFi（r8188eu staging 驱动 + wext）
+# 由 /etc/rc.local 调用；幂等，重复执行不会起第二份 wpa_supplicant
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+CONF=/root/.wifi/wpa.conf
+[ -f "$CONF" ] || exit 0
+
+IF=$(ls /sys/class/net/ 2>/dev/null | grep '^wl' | head -1)
+[ -n "$IF" ] || {
+  # 模块可能还没枚举出接口，等一会儿
+  i=0
+  while [ $i -lt 12 ]; do
+    sleep 1
+    IF=$(ls /sys/class/net/ 2>/dev/null | grep '^wl' | head -1)
+    [ -n "$IF" ] && break
+    i=$((i+1))
+  done
+}
+[ -n "$IF" ] || { echo "wifi: no interface" >&2; exit 1; }
+
+# 已经连上就别动
+if ip -4 addr show "$IF" 2>/dev/null | grep -q 'inet '; then
+  exit 0
+fi
+
+[ -d /sys/module/r8188eu ] || insmod /root/r8188eu.ko 2>/dev/null
+ip link set "$IF" up 2>/dev/null
+
+# 关键：这个 staging 驱动只认 wext，nl80211 会报 Failed to initialize driver interface
+if ! pgrep -f "wpa_supplicant.*$IF" >/dev/null 2>&1; then
+  wpa_supplicant -B -i "$IF" -c "$CONF" -D wext >/dev/null 2>&1
+fi
+sleep 6
+
+if ! ip -4 addr show "$IF" 2>/dev/null | grep -q 'inet '; then
+  dhclient "$IF" >/dev/null 2>&1
+fi
+ip -4 addr show "$IF" 2>/dev/null | grep 'inet ' | head -1

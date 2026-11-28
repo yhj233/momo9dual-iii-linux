@@ -1,0 +1,43 @@
+#!/bin/sh
+# Session started by dbus-run-session: bring up the Lomiri network indicator,
+# then the Maliit on-screen keyboard, then exec the shell.
+export QT_IM_MODULE=maliit
+
+/usr/libexec/lomiri-indicator-network/lomiri-indicator-network-service >/tmp/lomiri-indicator-network.log 2>&1 &
+# Ayatana indicators used by Lomiri's panel (power = brightness/battery menu,
+# session = logout/reboot menu).  systemd --user is not driving this session,
+# so start them by hand on the dbus-run-session bus.
+/usr/libexec/ayatana-indicator-power/ayatana-indicator-power-service >/tmp/ind-power.log 2>&1 &
+# Brightness bridge: indicator-power drives com.canonical.Unity.Screen, which
+# Ubuntu Touch normally supplies through repowerd.  repowerd SEGVs here, so
+# map the calls directly onto the A23 backlight sysfs instead.
+/usr/local/bin/a23-unity-screen.py >/tmp/a23-unity-screen.out 2>&1 &
+/usr/libexec/ayatana-indicator-session/ayatana-indicator-session-service >/tmp/ind-session.log 2>&1 &
+
+# Maliit server needs Mir's wayland socket.  XDG_RUNTIME_DIR MUST be
+# /run/lomiri (where Mir actually binds wayland-0) -- pointing at /run/user/0
+# makes it die with "Failed to create wl_display".  Once started correctly
+# Maliit auto-shows its panel when a text field gets focus (verified by
+# running it manually: keyboard2 plugin loads and stays up).
+(
+    i=0
+    while ! grep -q "wayland-0" /proc/net/unix 2>/dev/null && [ "$i" -lt 60 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    sleep 3
+    export HOME=/root
+    export XDG_RUNTIME_DIR=/run/lomiri
+    export WAYLAND_DISPLAY=wayland-0
+    export QT_QPA_PLATFORM=wayland-egl
+    export QT_IM_MODULE=maliit
+    # Make Maliit present its keyboard as a Wayland input-panel surface,
+    # which is what Lomiri's InputMethodManager watches for.
+    export QT_WAYLAND_SHELL_INTEGRATION=inputpanel
+    exec /usr/bin/maliit-server >/tmp/maliit-server.log 2>&1
+) &
+
+# The old a23-keyboard.service (GTK + wtype) is kept as a fallback but MUST
+# stay DISABLED while Maliit runs: two keyboards would both grab input.
+
+exec /usr/bin/lomiri --mode=full-shell

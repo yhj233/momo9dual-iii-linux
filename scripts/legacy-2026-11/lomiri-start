@@ -1,0 +1,47 @@
+#!/bin/sh
+# lomiri-start —— 从 phosh 切到 Lomiri（Mir 2 + QtMir）
+# 回退：/usr/local/bin/phosh-start
+set -u
+R=/opt/phosh/rootfs
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+[ -d "$R" ] || { echo "rootfs 不存在: $R" >&2; exit 1; }
+
+# phosh-start 已经建立过这些绑定；这里补一次，保证单独调用也能跑
+mountpoint -q "$R/proc"    || mount -t proc proc "$R/proc"
+mountpoint -q "$R/sys"     || mount --bind /sys "$R/sys"
+mountpoint -q "$R/dev"     || mount --bind /dev "$R/dev"
+mountpoint -q "$R/dev/pts" || mount --bind /dev/pts "$R/dev/pts"
+mkdir -p "$R/run/udev" "$R/run/dbus" "$R/run/user/0" "$R/tmp"
+mountpoint -q "$R/run/udev" || mount --bind /run/udev "$R/run/udev"
+mountpoint -q "$R/run/dbus" || mount --bind /run/dbus "$R/run/dbus"
+chmod 700 "$R/run/user/0"
+cp -f /etc/resolv.conf "$R/etc/resolv.conf" 2>/dev/null
+cp -f /etc/hosts "$R/etc/hosts" 2>/dev/null
+
+# 必须让 phoc 彻底交出 DRM master，否则 Mir 报 "Failed to claim DRM master"
+for p in phosh phoc squeekboard swaybg Xorg \
+         gsd-power gsd-color gsd-xsettings gsd-datetime gsd-media-keys gsd-rfkill \
+         phosh-autounlock; do
+  pkill -x "$p" 2>/dev/null || true
+done
+sleep 3
+
+# Mir 用 Linux VT 子系统（logind 在这个容器里不可用），切到空闲 VT
+if command -v chvt >/dev/null 2>&1; then
+  chvt 3 2>/dev/null || true
+  sleep 1
+fi
+
+# Mir 自己起 server 并创建 wayland-0；dbus-run-session 给 indicators 提供 session bus
+setsid chroot "$R" env \
+  HOME=/root \
+  XDG_RUNTIME_DIR=/run/user/0 \
+  XDG_SESSION_TYPE=mir \
+  XDG_CURRENT_DESKTOP=Lomiri \
+  QT_QPA_PLATFORM=ubuntumirclient \
+  PULSE_SERVER=unix:/var/run/pulse/native \
+  dbus-run-session -- /usr/bin/lomiri --mode=full-shell \
+  > /tmp/lomiri.log 2>&1 < /dev/null &
+
+echo "lomiri starting (pid $!)  日志: /tmp/lomiri.log"
