@@ -53,6 +53,10 @@ time.sleep(10)
 print('agent log:', tail(AGENT_LOG, 3))
 put('req', json.dumps({'id': 0, 'ssid': ''}))
 time.sleep(2)
-subprocess.run(['nmcli', 'c', 'up', 'id', 'TEST-SSID'],
-               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-print('restored TEST-SSID')
+_conn = os.environ.get('A23_WIFI_CONN', '')
+if _conn:
+    subprocess.run(['nmcli', 'c', 'up', 'id', _conn],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    print('restored %s' % _conn)
+else:
+    print('A23_WIFI_CONN unset; skip restoring Wi-Fi')

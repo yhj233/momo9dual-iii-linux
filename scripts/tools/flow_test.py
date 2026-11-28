@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Exercise the full Wi-Fi secret flow: activate -> agent asks -> answer."""
 import json
+import os
 import subprocess
 import time
 import urllib.request
@@ -8,7 +9,7 @@ import urllib.request
 import dbus
 
 NM = "org.freedesktop.NetworkManager"
-TARGET = "TEST-SSID"
+TARGET = os.environ.get("A23_WIFI_SSID", "TEST-SSID")
 
 
 def log(m):
@@ -52,6 +53,10 @@ for i in range(12):
         break
 
 time.sleep(10)
-log("restoring TEST-SSID")
-subprocess.run(["nmcli", "c", "up", "TEST-SSID"], capture_output=True, timeout=60)
+_conn = os.environ.get("A23_WIFI_CONN", "")
+if _conn:
+    log("restoring %s" % _conn)
+    subprocess.run(["nmcli", "c", "up", _conn], capture_output=True, timeout=60)
+else:
+    log("A23_WIFI_CONN unset; skip restoring Wi-Fi")
 log("done")

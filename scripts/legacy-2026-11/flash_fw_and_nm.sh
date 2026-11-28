@@ -38,8 +38,10 @@ systemctl enable NetworkManager.service 2>&1 | tail -2
 # stale D-Bus activation alias pointed at the masked wpa_supplicant.service
 rm -f /etc/systemd/system/dbus-fi.w1.wpa_supplicant1.service
 systemctl disable a23-wifi.service 2>&1 | tail -2
-chmod 600 /etc/NetworkManager/system-connections/TEST-SSID.nmconnection
-cat /etc/NetworkManager/system-connections/TEST-SSID.nmconnection
+# 连接名由运行环境给出，不再写死家庭 WiFi 名
+CONN="${A23_WIFI_CONN:-my-wifi}"
+chmod 600 "/etc/NetworkManager/system-connections/$CONN.nmconnection"
+cat "/etc/NetworkManager/system-connections/$CONN.nmconnection"
 
 log "===== LOMIRI NETWORK INDICATOR ====="
 [ -f /usr/local/bin/lomiri-native.bak-pre-nm ] || cp -a /usr/local/bin/lomiri-native /usr/local/bin/lomiri-native.bak-pre-nm

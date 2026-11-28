@@ -17,6 +17,15 @@
 | `i2c_*` / `ts_*` / `dev_touch*` | GSLX680 触摸屏标定 |
 | `fix_*` | 修掉某一时刻的具体故障（mce、tklock、vt、cma…） |
 
-**注意**：这批脚本里的密码已统一改为从环境变量读取
-（`$env:A23_PASS` / `${A23_PASS}` / `os.environ.get("A23_PASS","")`），
-运行前先设好；历史上用的是明文，已从仓库移除。
+## 凭据约定
+
+脚本里不再写任何密码或家庭 WiFi 名，运行前按需设置：
+
+| 变量 | 用途 |
+| --- | --- |
+| `A23_PASS` | 串口 / SSH 的 root 密码（PowerShell 里是 `$env:A23_PASS`） |
+| `A23_WIFI_SSID` | `wifi_autoconnect.sh` / `flow_test.py` 的 WiFi 名 |
+| `A23_WIFI_PASS` | `wifi_autoconnect.sh` 生成 wpa.conf 用的密码 |
+| `A23_WIFI_CONN` | NetworkManager 连接名（测试脚本测试完恢复连接用） |
+
+历史上这些值曾以明文出现在脚本里，已从当前版本移除。

@@ -53,6 +53,15 @@
 | --- | --- | --- |
 | 点 wiliwili 只出现转圈，应用不启动 | `/run/user/0` 被回收（`user@0.service` 被 logind 停掉），Lomiri 的 LAL 连接永久 closed | `loginctl enable-linger root`，再重启一次 lomiri |
 | 开机日志 `Ordering cycle found, skipping lomiri.service` | `a23-pipewire.service` 的 `After=multi-user.target` 成环 | 改 `After=systemd-udevd.service` |
+
+## 运维 / 镜像
+
+| 症状 | 原因 | 解决 |
+| --- | --- | --- |
+| 清隐私时删掉 `authorized_keys`，SSH 直接进不去 | sshd 原本是 `PermitRootLogin prohibit-password`，只认公钥，密码也进不去 | 用 USB CDC ACM 串口（COM64/115200）登进去把公钥写回；随后加 drop-in 放开 root 密码登录，避免再次自锁 |
+| 整盘 dump 读到 3768 MiB 报 CRC 错误 | 读卡器连续读 3.5 分钟后过热，卡尾读失败 | 卡静置降温、换 USB 口，脚本从文件末尾断点续读，只补最后 4 MiB；先用 ext4 块位图确认缺失块确有数据，不能跳过 |
+| 镜像离线清理后文件系统是否可靠 | `debugfs -w` 直接改镜像，担心破坏元数据 | 清理前后各跑一次 `e2fsck -fn`，都是 0 错误才交付 |
+| `git push` 报 `cannot lock ref ... expected <旧 SHA>` | 上次 push 其实到达了 GitHub，只是本地没收到确认，`origin/master` 引用是旧的 | `git fetch origin` 同步引用即可，不要强推 |
 | 点图标后黑屏十几秒 | Mir 收尾 5 秒 + 播放器初始化 8 秒；中间屏幕留着 Lomiri 最后一帧 | `--no-block` + 轮询、音频并行停、sleep 2 降 1；剩余时间无法消除 |
 
 ## 构建

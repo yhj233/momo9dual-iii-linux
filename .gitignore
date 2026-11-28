@@ -21,3 +21,7 @@ serial-console.log
 .workbuddy/
 .tmp-*
 *.http-bak
+
+# Python 缓存
+__pycache__/
+*.pyc

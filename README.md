@@ -52,19 +52,41 @@ U-Boot（自编 SPL + u-boot，bootcmd 写死）
 ## 目录
 
 ```
-docs/            分主题文档（硬件/烧写/内核/显示/触摸/音频/键盘/桌面/踩坑/镜像）
-scripts/         设备端运行的服务与工具（python / sh）
-scripts/patch/   对系统内置文件做的就地改动脚本（带备份逻辑）
-scripts/tools/   一次性诊断工具
-units/           systemd 单元、lomiri-session 启动器、asound.conf
-ui/              自绘 QML 界面（键盘、Wi-Fi 对话框、电源菜单等）
-protocol/        Wayland 协议 XML（生成代码用）
-c/               C 源码（键盘注入器、输入法探针等）
-patches/dtb/     调过的设备树二进制
-screenshots/     调试过程截图
-backup/          整盘镜像与 sha256（不进 git）
-archive/         中间产物与 framebuffer dump（不进 git）
+docs/                 11 篇分主题文档，见下方索引
+scripts/              设备端运行的服务与工具（python / sh）
+scripts/patch/        对系统内置文件做的就地改动脚本（带备份逻辑）
+scripts/tools/        一次性诊断工具
+scripts/legacy-2026-11/  早期调试脚本归档（分类说明见该目录 README）
+units/                systemd 单元、lomiri-session 启动器、asound.conf
+ui/                   自绘 QML 界面（键盘、Wi-Fi 对话框、电源菜单等）
+protocol/             Wayland 协议 XML（生成代码用）
+c/                    C 源码（键盘注入器、输入法探针等）
+patches/dtb/          调过的设备树二进制
+patches/input/        触摸芯片配置（.idc / .kl）
+patches/boot/         U-Boot 启动脚本
+patches/configs/      内核配置留存
+tools/windows/        Windows 侧串口与 dump 工具
+tools/windows/legacy-2026-11/  早期串口脚本归档（已脱敏）
+screenshots/          调试过程截图
+backup/               整盘镜像与 sha256（不进 git）
+archive/              中间产物与 framebuffer dump（不进 git）
 ```
+
+## 文档索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [01 硬件摸底](docs/01-hardware.md) | 主板血缘、SoC / 屏幕 / 触摸 / 音频、分区与串口 |
+| [02 烧写安装](docs/02-install.md) | 整盘 dd、SPL 位置、首次启动 |
+| [03 内核与 U-Boot](docs/03-kernel.md) | 自编内核、DTB、CI 出包 |
+| [04 显示](docs/04-display.md) | sun4i-drm、背光、lima/GLES2 |
+| [05 触摸](docs/05-touch.md) | GSL1680 固件、DTB 量程、坐标校准 |
+| [06 音频](docs/06-audio.md) | PipeWire/WirePlumber、ALSA default、wiliwili 独占输出 |
+| [07 键盘](docs/07-keyboard.md) | virtual_keyboard 注入、无窗口注入器、按需拉起 |
+| [08 桌面](docs/08-desktop.md) | Lomiri 会话、指示器、音量滑块、user@0 被回收的坑 |
+| [09 踩坑总表](docs/09-pitfalls.md) | 现象 → 原因 → 处理速查 |
+| [10 镜像制作](docs/10-image.md) | 隐私清理、镜像约定、登录凭据 |
+| [11 镜像清单](docs/11-image-manifest.md) | SHA256、分区结构、dump/校验/离线清理全流程、Release 下载 |
 
 ## 快速开始
 

@@ -1,7 +1,10 @@
 echo "=== setup wpa config (PSK only, no plaintext) ==="
+# 凭据不写进脚本：运行前设置 A23_WIFI_SSID 和 A23_WIFI_PASS
+: "${A23_WIFI_SSID:?set A23_WIFI_SSID}"
+: "${A23_WIFI_PASS:?set A23_WIFI_PASS}"
 mkdir -p /root/.wifi
 chmod 700 /root/.wifi
-wpa_passphrase 'TEST-SSID' '<redacted> | grep -v '#psk=' > /root/.wifi/wpa.conf
+wpa_passphrase "$A23_WIFI_SSID" "$A23_WIFI_PASS" | grep -v '#psk=' > /root/.wifi/wpa.conf
 # prepend ctrl_interface for wpa_cli status polling
 sed -i '1i ctrl_interface=/var/run/wpa_supplicant' /root/.wifi/wpa.conf
 chmod 600 /root/.wifi/wpa.conf
