@@ -1,5 +1,10 @@
 # 01 硬件摸底
 
+- 整机型号：**PLOYER MOMO9 双核版 III**，机型标识 `momo9Dual-III`
+- SoC：Allwinner A23（sun8i，双核 Cortex-A7 + Mali-400 MP2），512 MB RAM，800×480
+- 设备树 `model` 字符串是 `Q8 A23 Tablet` —— 板级与 Q8/inet86dz 同源（见下），
+  所以 `momo9Dual-III` 这个型号名在 DTS 里是找不到的，别拿它去匹配 dtb
+
 ## 主板血缘
 
 这块板子的 DTB 用的是 `sun8i-a23-q8-tablet`，与上游 U-Boot 里的 `sun8i-a23-inet86dz.dts`

@@ -1,6 +1,6 @@
-# MOMO9 P717 平板 Linux 移植
+# PLOYER MOMO9 双核版 III 平板 Linux 移植
 
-把 **PLOYER MOMO9 双核版（MODEL: P717）** 这块 2013 年前后的 Android 平板，跑成能日常用的
+把 **PLOYER MOMO9 双核版 III（机型标识 momo9Dual-III）** 这块 2013 年前后的 Android 平板，跑成能日常用的
 Debian 12 + Lomiri 桌面环境。本文档记录硬件摸底、内核/U-Boot 构建、桌面栈适配、踩过的坑，
 以及配套的所有脚本。
 
@@ -10,7 +10,7 @@ Debian 12 + Lomiri 桌面环境。本文档记录硬件摸底、内核/U-Boot �
 
 | 项目 | 规格 |
 | --- | --- |
-| 型号 | PLOYER MOMO9 双核版，MODEL: P717 |
+| 型号 | PLOYER MOMO9 双核版 III，momo9Dual-III |
 | SoC | Allwinner A23（sun8i，双核 Cortex-A7，Mali-400 MP2） |
 | 内存 | 512 MB |
 | 屏幕 | 800×480 LCD（sun4i-drm / display-engine） |
@@ -62,7 +62,7 @@ protocol/        Wayland 协议 XML（生成代码用）
 c/               C 源码（键盘注入器、输入法探针等）
 patches/dtb/     调过的设备树二进制
 screenshots/     调试过程截图
-images/          内核/U-Boot 构建产物（不进 git）
+backup/          整盘镜像与 sha256（不进 git）
 archive/         中间产物与 framebuffer dump（不进 git）
 ```
 
@@ -72,6 +72,7 @@ archive/         中间产物与 framebuffer dump（不进 git）
 2. 内核与 U-Boot 的构建走 CI 仓库 `yhj233/a23-kernelbuild`，见 [docs/03-kernel.md](docs/03-kernel.md)
 3. 桌面栈怎么拼起来的，见 [docs/08-desktop.md](docs/08-desktop.md)
 4. 想复现某个坑之前，先看 [docs/09-pitfalls.md](docs/09-pitfalls.md)
+5. 现成镜像的校验值、制作流程与交付方式：见 [docs/11-image-manifest.md](docs/11-image-manifest.md)
 
 ## 串口
 

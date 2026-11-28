@@ -14,7 +14,7 @@ Get-Disk | Select-Object Number,FriendlyName,Size,BusType
 
 ```bash
 # Git Bash，需要管理员权限
-dd if='\\.\PhysicalDrive3' of=momo9-p717.img bs=4M status=progress
+dd if='\\.\PhysicalDrive3' of=momo9dual-iii.img bs=4M status=progress
 ```
 
 要点：
@@ -30,19 +30,19 @@ dd if='\\.\PhysicalDrive3' of=momo9-p717.img bs=4M status=progress
 
 ```bash
 # 先看分区表，拿到 p2 的起始扇区
-fdisk -l momo9-p717.img
+fdisk -l momo9dual-iii.img
 
 # 计算偏移（起始扇区 × 512），例如起始 16384 → 8388608
 OFF=$((16384*512))
 
 # 列出根目录确认能读
-debugfs -R "ls -l /" "momo9-p717.img?offset=$OFF"
+debugfs -R "ls -l /" "momo9dual-iii.img?offset=$OFF"
 ```
 
 要清的东西：
 
 ```bash
-IMG="momo9-p717.img?offset=$OFF"
+IMG="momo9dual-iii.img?offset=$OFF"
 debugfs -w -R "rm /etc/NetworkManager/system-connections/<SSID>.nmconnection" "$IMG"
 debugfs -w -R "rm /root/wpa.conf" "$IMG"
 debugfs -w -R "rm /root/.bash_history" "$IMG"
@@ -58,17 +58,17 @@ printf '' > /tmp/empty && debugfs -w -R "write /tmp/empty /etc/machine-id" "$IMG
 清理完做一次文件系统检查：
 
 ```bash
-e2fsck -f -y "momo9-p717.img?offset=$OFF"
+e2fsck -f -y "momo9dual-iii.img?offset=$OFF"
 ```
 
 ## 三、下发
 
 ```bash
 # 压缩（3.7 G 的卡，实际数据 2.2 G，xz 后约 400-600 MB）
-xz -T0 -9 momo9-p717.img
+xz -T0 -9 momo9dual-iii.img
 
 # 恢复到新卡（Linux/macOS）
-xz -dc momo9-p717.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
+xz -dc momo9dual-iii.img.xz | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 Windows 侧写卡用 balenaEtcher 或 Win32DiskImager 均可，
