@@ -77,7 +77,7 @@ archive/         中间产物与 framebuffer dump（不进 git）
 
 USB 口通过 gadget 提供 CDC ACM 串口（`console=ttyGS0,115200`），Windows 上一般是 COM64：
 
-串口控制台登录 `root`，密码见本地密码记录（不写进仓库）。
+串口控制台登录 `root`，密码 **`123456`**（SSH 和串口同一个）。
 
 `sshd` 已显式放开 root 密码登录，配置文件是
 `/etc/ssh/sshd_config.d/99-a23-rootlogin.conf`：

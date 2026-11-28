@@ -81,8 +81,8 @@ Windows 侧写卡用 balenaEtcher 或 Win32DiskImager 均可，
 2. 首次启动会重新生成 machine-id（`/etc/machine-id` 变非空）
 3. WiFi 需要重新配置（凭据已清）——用面板的网络开关，或者
    `nmtui` / `nmcli device wifi connect <SSID> password <PASS>`
-4. `sshd` 已放开 root 密码登录（`/etc/ssh/sshd_config.d/99-a23-rootlogin.conf`，
+4. **登录凭据**：`root` / `123456`（串口控制台和 SSH 是同一个密码）。
+   `sshd` 已放开 root 密码登录（`/etc/ssh/sshd_config.d/99-a23-rootlogin.conf`，
    `PermitRootLogin yes` + `PasswordAuthentication yes`），
-   root 密码与串口控制台一致，见本地密码记录，不写进仓库。
-   镜像里同时保留了装机时的两把公钥，直接 `ssh root@<ip>` 就能进；
+   镜像里也保留了装机时的两把公钥，直接 `ssh root@<ip>` 就能进；
    想收紧的话删掉那个 drop-in 再 `systemctl reload ssh` 即可。
