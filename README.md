@@ -1,0 +1,82 @@
+# MOMO9 P717 平板 Linux 移植
+
+把 **PLOYER MOMO9 双核版（MODEL: P717）** 这块 2013 年前后的 Android 平板，跑成能日常用的
+Debian 12 + Lomiri 桌面环境。本文档记录硬件摸底、内核/U-Boot 构建、桌面栈适配、踩过的坑，
+以及配套的所有脚本。
+
+> 目标不是"能开机"，是能看视频、能打字、能调音量、能休眠唤醒的可用设备。
+
+## 硬件
+
+| 项目 | 规格 |
+| --- | --- |
+| 型号 | PLOYER MOMO9 双核版，MODEL: P717 |
+| SoC | Allwinner A23（sun8i，双核 Cortex-A7，Mali-400 MP2） |
+| 内存 | 512 MB |
+| 屏幕 | 800×480 LCD（sun4i-drm / display-engine） |
+| 触摸 | Silead GSL1680（i2c0，地址 0x40，芯片 ID 0xA0820000） |
+| 音频 | A23 内置 CDC PCM Codec（ALSA `hw:0,0`） |
+| WiFi | Realtek RTL8188EU（`/root/r8188eu.ko`） |
+| 存储 | microSD 3.7 GB：p1 16 MB FAT（/boot）+ p2 ext4（/） |
+| 串口 | USB CDC ACM gadget，Windows 侧 COM64，115200 |
+
+设备树 `model = "Q8 A23 Tablet"`，用的是 `sun8i-a23-q8-tablet.dtb`（主板与 Inet86DZ/Q8 同源，
+触摸、电源管理芯片都一致）。
+
+## 软件栈
+
+```
+U-Boot（自编 SPL + u-boot，bootcmd 写死） 
+  └─ Linux 6.1.0（自编，CI 构建）
+       ├─ 显示：sun4i-drm（KMS）+ lima（Mesa 22.3.6，GLES2）
+       ├─ 桌面：Lomiri 1.3（Mir full-shell，QPA 走 wayland-egl）
+       ├─ 音频：PipeWire 0.3.65 + WirePlumber 0.4（独立 systemd 单元）
+       └─ 应用：wiliwili（KMS 直通播放器）、文件管理器、相册、计算器
+```
+
+系统本体是 Debian GNU/Linux 12 (bookworm) armhf，systemd 252。
+
+## 当前状态
+
+- [x] 内核、U-Boot、boot.scr 全部自编，CI 出包
+- [x] 屏幕出图、背光保持、GPU 加速（lima/GLES2）
+- [x] 触摸单点、坐标跟手（Silead 固件 + DTB 量程 970×628）
+- [x] WiFi 联网、下拉面板网络开关
+- [x] 音量：PipeWire 音量滑块可拖、物理音量键生效
+- [x] 屏幕键盘（zwp_virtual_keyboard_v1 注入）
+- [x] 自动旋转 + 旋转锁
+- [x] wiliwili 播放视频（KMS 直通，ALSA 独占输出）
+- [ ] Lomiri 无音量 OSD（指示器自绘能力有限）
+- [ ] wiliwili 从桌面启动到出画约 13 秒（Mir 收尾 + 播放器初始化）
+
+## 目录
+
+```
+docs/            分主题文档（硬件/烧写/内核/显示/触摸/音频/键盘/桌面/踩坑/镜像）
+scripts/         设备端运行的服务与工具（python / sh）
+scripts/patch/   对系统内置文件做的就地改动脚本（带备份逻辑）
+scripts/tools/   一次性诊断工具
+units/           systemd 单元、lomiri-session 启动器、asound.conf
+ui/              自绘 QML 界面（键盘、Wi-Fi 对话框、电源菜单等）
+protocol/        Wayland 协议 XML（生成代码用）
+c/               C 源码（键盘注入器、输入法探针等）
+patches/dtb/     调过的设备树二进制
+screenshots/     调试过程截图
+images/          内核/U-Boot 构建产物（不进 git）
+archive/         中间产物与 framebuffer dump（不进 git）
+```
+
+## 快速开始
+
+1. 烧写：见 [docs/02-install.md](docs/02-install.md)
+2. 内核与 U-Boot 的构建走 CI 仓库 `yhj233/a23-kernelbuild`，见 [docs/03-kernel.md](docs/03-kernel.md)
+3. 桌面栈怎么拼起来的，见 [docs/08-desktop.md](docs/08-desktop.md)
+4. 想复现某个坑之前，先看 [docs/09-pitfalls.md](docs/09-pitfalls.md)
+
+## 串口
+
+USB 口通过 gadget 提供 CDC ACM 串口（`console=ttyGS0,115200`），Windows 上一般是 COM64：
+
+串口控制台登录 `root`，密码见本地密码记录（不写进仓库）。
+
+`sshd` 对 root 只允许公钥登录，密码只用于串口控制台。

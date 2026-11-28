@@ -1,0 +1,23 @@
+# 构建产物与镜像（太大，不进仓库）
+images/
+archive/
+*.raw
+*.img
+*.xz
+*.gz
+*.zip
+*.bin
+*.ko
+
+# 本机私货：隐私备份、原始备份、源码树
+backups/
+backup/
+uboot-src/
+a23-kernelbuild/
+
+# 工具与编辑器残留
+.serial-console/
+serial-console.log
+.workbuddy/
+.tmp-*
+*.http-bak

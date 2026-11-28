@@ -1,0 +1,36 @@
+#!/bin/sh
+# Session started by dbus-run-session: bring up Lomiri indicators and the
+# compact A23 on-screen keyboard, then exec the shell.
+#
+# Keyboard notes (A23 / Mir 2.12):
+#   * Lomiri itself runs on QPA mirserver and never enables zwp_text_input_v2,
+#     so an input-method-v2 keyboard never gets activate events for its own
+#     QML fields (e.g. the app-grid Search box).
+#   * a23-kbd2 is therefore a layer-shell panel (keyboard_interactivity=none,
+#     so it never steals focus) that injects keys with zwp_virtual_keyboard_v1.
+#     It works for Lomiri shell fields as well as normal Wayland apps.
+#   * Maliit 2.3 speaks the obsolete v1 IM protocol; QT_IM_MODULE stays empty.
+
+export QT_IM_MODULE=
+
+/usr/libexec/lomiri-indicator-network/lomiri-indicator-network-service >/tmp/lomiri-indicator-network.log 2>&1 &
+/usr/libexec/ayatana-indicator-power/ayatana-indicator-power-service >/tmp/ind-power.log 2>&1 &
+/usr/local/bin/a23-unity-screen.py --session-only >/tmp/a23-unity-screen.out 2>&1 &
+/usr/libexec/ayatana-indicator-session/ayatana-indicator-session-service >/tmp/ind-session.log 2>&1 &
+
+# Wait for Mir's wayland-0, then start the keyboard panel.
+(
+    i=0
+    while ! grep -q "wayland-0" /proc/net/unix 2>/dev/null && [ "$i" -lt 60 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    sleep 2
+    export HOME=/root
+    export XDG_RUNTIME_DIR=/run/lomiri
+    export WAYLAND_DISPLAY=wayland-0
+    export GDK_BACKEND=wayland
+    exec /usr/local/bin/a23-kbd2 >/tmp/a23-kbd2.out 2>&1
+) &
+
+exec /usr/bin/lomiri --mode=full-shell

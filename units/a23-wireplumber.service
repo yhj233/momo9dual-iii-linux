@@ -1,0 +1,24 @@
+[Unit]
+Description=WirePlumber (A23) - must outlive lomiri so KMS apps keep audio
+After=a23-pipewire.service a23-audio-bus.service
+Requires=a23-audio-bus.service
+BindsTo=a23-pipewire.service
+PartOf=a23-pipewire.service
+
+[Service]
+Type=simple
+# WirePlumber talks to PipeWire over the socket in XDG_RUNTIME_DIR and to D-Bus
+# for its own state.  Keeping it out of lomiri.service's cgroup is the whole
+# point: wiliwili stops lomiri to take the DRM master, and the old
+# session-owned WirePlumber died with it, leaving PipeWire with no device at all
+# (silent video, volume keys failing with "default-nodes-api: -1").
+Environment=XDG_RUNTIME_DIR=/run/lomiri
+Environment=PIPEWIRE_RUNTIME_DIR=/run/lomiri
+Environment=HOME=/root
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lomiri/a23-audio-bus
+ExecStart=/usr/bin/wireplumber
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

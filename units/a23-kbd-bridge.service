@@ -1,0 +1,14 @@
+[Unit]
+Description=A23 keyboard HTTP->FIFO bridge (127.0.0.1:9530)
+After=a23-kbd2.service
+Requires=a23-kbd2.service
+
+[Service]
+Type=simple
+Environment=HOME=/root
+ExecStart=/usr/bin/python3 /usr/local/bin/a23-kbd-bridge.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=A23 power/volume key daemon (power+volume keys, screen off, power menu)
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/a23-keyd.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Private D-Bus session bus for the A23 audio daemons
+# WirePlumber 0.4 refuses to start without a session bus ("Cannot autolaunch
+# D-Bus without X11 $DISPLAY").  It used to borrow lomiri's dbus-run-session,
+# which dies together with the shell - and wiliwili stops the shell.  This bus
+# belongs to the audio stack and stays up no matter what the shell does.
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/dbus-daemon --session --address=unix:path=/run/lomiri/a23-audio-bus --nofork --nopidfile
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

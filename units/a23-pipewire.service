@@ -1,0 +1,17 @@
+[Unit]
+Description=PipeWire for the Lomiri session (shares /run/lomiri)
+# Never order this after multi-user.target: this unit is itself pulled in by
+# that target, so "After=multi-user.target" closes a loop and systemd ends up
+# skipping lomiri.service and a23-pipewire-pulse.service with
+# "Ordering cycle found" during boot.
+After=systemd-udevd.service
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=/run/lomiri
+ExecStart=/usr/bin/pipewire
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

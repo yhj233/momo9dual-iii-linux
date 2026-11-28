@@ -1,0 +1,14 @@
+[Unit]
+Description=PipeWire PulseAudio server for the Lomiri session
+After=a23-pipewire.service a23-wireplumber.service
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=/run/lomiri
+Environment=PULSE_RUNTIME_PATH=/run/lomiri/pulse
+ExecStart=/usr/bin/pipewire-pulse
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

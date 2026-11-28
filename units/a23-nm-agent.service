@@ -1,0 +1,13 @@
+[Unit]
+Description=A23 NetworkManager secret agent (Wi-Fi password prompt)
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/a23-nm-agent.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

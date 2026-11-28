@@ -1,0 +1,122 @@
+#!/bin/sh
+# wiliwili-kms — KMS 直通启动器（A23 平板，单根 systemd + Lomiri）
+#
+# 用法:
+#   wiliwili-kms          # 用配置里的分辨率（默认 800x480）
+#   wiliwili-kms 480      # 800x480 原生
+#   wiliwili-kms 450      # 800x450
+#   wiliwili-kms 360      # 640x360（最快）
+#
+# 原理: Lomiri(Mir) 一直占着 DRM master，所以先停掉 lomiri.service 让出 card0；
+#       wiliwili 退出时再把它拉起来，回到桌面而不是停在黑屏/tty。
+#       本脚本由 wiliwili-launch 通过 systemd-run 启动，位于独立 cgroup，
+#       因此停 lomiri 不会把它一起杀掉。
+
+set -u
+BIN=${WILIWILI_BIN:-/opt/wiliwili/wiliwili}
+CFG=${WILIWILI_CFG:-/root/.config/wiliwili/wiliwili_config.json}
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LD_LIBRARY_PATH=/opt/wiliwili/lib
+
+case "${1:-}" in
+  480) SIZE="800x480"; shift ;;
+  450) SIZE="800x450"; shift ;;
+  360) SIZE="640x360"; shift ;;
+  "")  SIZE="" ;;
+  *[!0-9]*) : ;;
+  *)   echo "未知档位: $1（可用 480 / 450 / 360）" >&2; exit 2 ;;
+esac
+
+if [ -n "$SIZE" ] && [ -f "$CFG" ]; then
+  python3 - "$CFG" "$SIZE" <<'PY'
+import json, sys
+cfg, size = sys.argv[1], sys.argv[2]
+try:
+    d = json.load(open(cfg))
+except Exception:
+    sys.exit(0)
+d.setdefault('setting', {})['home_window_state'] = '0,%s,0x0' % size
+json.dump(d, open(cfg, 'w'), ensure_ascii=False, indent=2)
+PY
+fi
+
+export SDL_VIDEODRIVER=kmsdrm
+# 触摸量程已在内核 DTB 里修正（touchscreen-size-x/y = 970x628），这里不再覆盖。
+#
+# UI 布局基准宽度：borealis 默认按 1280 布局。windowScale = 实际宽度 / 基准宽度，
+# 所以这个值越大元素越小、一屏显示的内容越多。
+# 取值来源：环境变量 > /root/.wiliwili-base-width > 内置默认 1024。
+# 以前这里写死 -800，改那个文件自然不起作用 —— 程序读的是环境变量，不是文件。
+BASE_WIDTH=$(tr -dc '0-9' < /root/.wiliwili-base-width 2>/dev/null)
+[ -n "$BASE_WIDTH" ] || BASE_WIDTH=1024
+export WILIWILI_BASE_WIDTH=${WILIWILI_BASE_WIDTH:-$BASE_WIDTH}
+# 注意：不要设 MESA_LOADER_DRIVER_OVERRIDE。A23 + lima 上会让 Mesa 选错驱动，
+# EGL 拿不到上下文 -> nvgCreateFont 空指针崩溃。
+export HOME=/root
+export XDG_CONFIG_HOME=/root/.config
+export XDG_CACHE_HOME=/root/.cache
+export XDG_RUNTIME_DIR=/tmp/xdg-root
+mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null && chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
+
+# ---- 音频：不接管，直接走 ALSA ----
+# 这里刻意不设 PIPEWIRE_RUNTIME_DIR / PULSE_SERVER。曾经为了让音量键能管到
+# wiliwili 而把 mpv 接到系统 PipeWire 上，结果是 mpv 的 pipewire AO 打开了却
+# 拿不到稳定的时钟：视频按音频时钟同步，于是永远停在第 1 帧（评论、列表都
+# 正常，因为只有视频那条链路卡住）。
+# 折腾之前之所以正常，是因为 WirePlumber 当时寄生在 lomiri.service 里，
+# 停 lomiri 就一起死了，card0 空出来，mpv 自然落到 ALSA 独占输出。
+# 现在音频服务是独立单元了不会被连带停掉，所以下面显式把它们停掉再播放，
+# 退出时再拉回来 —— 恢复成原来那条能用的路径。
+
+cd /opt/wiliwili 2>/dev/null || true
+
+LOG=/tmp/wiliwili-kms.log
+echo "==== $(date '+%F %T') start ====" >>"$LOG"
+
+cleanup() {
+    echo "==== $(date '+%F %T') restore lomiri ====" >>"$LOG"
+    systemctl reset-failed lomiri >>"$LOG" 2>&1
+    systemctl start lomiri >>"$LOG" 2>&1
+    # 音频服务按依赖顺序回来：pipewire 先建 socket，pulse 和 wireplumber 才能接。
+    systemctl start a23-pipewire >>"$LOG" 2>&1
+    sleep 2
+    systemctl start a23-pipewire-pulse >>"$LOG" 2>&1
+    systemctl start a23-wireplumber >>"$LOG" 2>&1
+}
+trap cleanup EXIT
+trap 'exit 143' INT TERM
+
+# ---------- 让出 DRM 和声卡 ----------
+# 这一段的时间直接决定「点图标之后黑屏/转圈多久」，所以按最短路径写：
+#
+# 点图标后 Lomiri 会给「启动中的应用」画一个转圈占位符。wiliwili 是 KMS 直通
+# 程序，永远不会向 Mir 提交窗口，所以占位符不会被替换，只能等 lomiri 消失；
+# 而且 lomiri 停掉后它最后合成的那一帧（带着圈）还会冻在屏上，直到 wiliwili
+# 自己画出第一帧（本机约 8 秒）。所以这里每一秒都要抠。
+#
+# 1) 音频三件套先并行停：它们和 lomiri 没有依赖关系，停得极快（实测 <0.3s），
+#    又必须停 —— card0 不释放的话 mpv 的 ALSA 输出会 EBUSY。
+# 2) lomiri 用 --no-block 发请求，自己轮询等它退，最多等 3 秒。
+#    以前是直接 systemctl stop，会一直阻塞到 Mir 慢慢收尾（实测 5.3s，
+#    其中 4 秒纯干等）。
+systemctl stop a23-pipewire-pulse a23-wireplumber a23-pipewire >>"$LOG" 2>&1 &
+AUDIO_STOP=$!
+systemctl stop --no-block lomiri >>"$LOG" 2>&1
+for _ in 1 2 3 4 5 6; do
+    systemctl is-active --quiet lomiri || break
+    sleep 0.5
+done
+if systemctl is-active --quiet lomiri; then
+    echo "lomiri 3s 内没退，直接 KILL" >>"$LOG"
+    systemctl kill -s KILL lomiri >>"$LOG" 2>&1
+fi
+wait $AUDIO_STOP 2>/dev/null || true
+# 原来这里是 sleep 2；card0 在 lomiri 退出后基本立刻可重开，1 秒留余量。
+sleep 1
+
+"$BIN" "$@"
+rc=$?
+echo "wiliwili exit rc=$rc" >>"$LOG"
+
+# trap 里的 cleanup 会拉起 lomiri
+exit $rc

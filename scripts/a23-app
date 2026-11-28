@@ -1,0 +1,27 @@
+#!/bin/sh
+# Launch a Lomiri app with the session environment it needs.
+#
+# Apps started from the Lomiri app grid inherit whatever the shell happens to
+# export, which on this board is missing WAYLAND_DISPLAY and the PulseAudio
+# socket path.  Without them the gallery process starts, never creates a
+# surface, and the user is left staring at the blue splash colour from
+# X-Lomiri-Splash-Color.
+#
+# usage: a23-app /usr/bin/some-lomiri-app [args...]
+
+export HOME="${HOME:-/root}"
+export XDG_RUNTIME_DIR=/run/lomiri
+export WAYLAND_DISPLAY=wayland-0
+export QT_QPA_PLATFORM=wayland-egl
+export GDK_BACKEND=wayland
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Lomiri
+export PULSE_SERVER="unix:/run/lomiri/pulse/native"
+export QT_IM_MODULE=
+
+if [ $# -eq 0 ]; then
+    echo "usage: $0 <program> [args...]" >&2
+    exit 2
+fi
+
+exec "$@"

@@ -1,0 +1,89 @@
+#!/bin/sh
+# Session started by dbus-run-session: bring up Lomiri indicators and the
+# compact A23 on-screen keyboard, then exec the shell.
+#
+# Keyboard notes (A23 / Mir 2.12):
+#   * Lomiri itself runs on QPA mirserver and never enables zwp_text_input_v2,
+#     so an input-method-v2 keyboard never gets activate events for its own
+#     QML fields (e.g. the app-grid Search box).
+#   * The keyboard is therefore drawn inside the shell scene and injects keys
+#     with zwp_virtual_keyboard_v1.  There is no keyboard window and no unit:
+#     a23-kbd-bridge serves loopback HTTP for the QML keyboard and starts the
+#     windowless injector only while someone is typing.
+#   * Maliit 2.3 speaks the obsolete v1 IM protocol; QT_IM_MODULE stays empty.
+
+export QT_IM_MODULE=
+
+# Audio: pipewire + wireplumber run as system units that share /run/lomiri
+# (a23-pipewire, a23-wireplumber, a23-pipewire-pulse).  Everything in this
+# session therefore has to point at that runtime dir, both for the native
+# PipeWire socket and for the PulseAudio compatibility one.
+export XDG_RUNTIME_DIR=/run/lomiri
+export PULSE_SERVER=unix:/run/lomiri/pulse/native
+export PIPEWIRE_RUNTIME_DIR=/run/lomiri
+
+# BMA222E accelerometer -> QtSensors linuxsys backend (see a23-accel.service).
+# The generic plugin turns this accelerometer into a QOrientationSensor, which
+# OrientedShell.qml uses for physicalOrientation.
+export QT_ACCEL_FILEPATH=/run/a23/accel
+export QT_ACCEL_DATADIVISOR=1
+export QT_ACCEL_DELIMITER=,
+
+# WirePlumber is NOT started here any more.  It used to live in this session's
+# cgroup, which meant that launching wiliwili (which stops lomiri.service to get
+# the DRM master) also killed WirePlumber -- PipeWire kept running but had no
+# device nodes, so video playback came out silent and the volume keys failed
+# with "default-nodes-api: -1".  It is now a system unit (a23-wireplumber) that
+# outlives the shell.
+
+# Safety net: wiliwili-kms stops the audio units while it owns card0 and brings
+# them back on exit.  If it was ever killed with SIGKILL its trap never ran, so
+# make sure they are up again before the indicators start looking for sockets.
+(
+    systemctl start a23-pipewire >/dev/null 2>&1
+    sleep 1
+    systemctl start a23-pipewire-pulse a23-wireplumber >/dev/null 2>&1
+) &
+
+/usr/libexec/lomiri-indicator-network/lomiri-indicator-network-service >/tmp/lomiri-indicator-network.log 2>&1 &
+/usr/libexec/ayatana-indicator-power/ayatana-indicator-power-service >/tmp/ind-power.log 2>&1 &
+/usr/local/bin/a23-unity-screen.py --session-only >/tmp/a23-unity-screen.out 2>&1 &
+/usr/libexec/ayatana-indicator-session/ayatana-indicator-session-service >/tmp/ind-session.log 2>&1 &
+
+# Rotation lock.  The switch in the pull-down panel belongs to
+# ayatana-indicator-display, but that service stores its state in its own
+# gsettings key while the shell reads com.lomiri.touch.system:rotation-lock --
+# without the bridge the switch flips and nothing happens.
+/usr/libexec/ayatana-indicator-display/ayatana-indicator-display-service \
+    >/tmp/ind-display.log 2>&1 &
+(
+    sleep 2
+    /usr/local/bin/a23-rotation-lock-bridge.py >/tmp/a23-rotlock.log 2>&1 &
+) &
+
+# Sound indicator.  Debian's ayatana-indicator-sound pins the sink at 100% on
+# every write here (its volume action wants an int while the mixer state is a
+# 0..1 double), so a23-indicator-sound.py implements the same org.gtk.Actions
+# and org.gtk.Menus interfaces on top of wpctl instead.
+(
+    i=0
+    while [ ! -S /run/lomiri/pulse/native ] && [ "$i" -lt 40 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    /usr/local/bin/a23-pulse-lookup.py >/tmp/a23-pulse-lookup.log 2>&1 &
+    sleep 1
+    /usr/local/bin/a23-indicator-sound.py >/tmp/a23-ind-sound.log 2>&1 &
+) &
+
+/usr/libexec/ayatana-indicator-datetime/ayatana-indicator-datetime-service \
+    >/tmp/ind-datetime.log 2>&1 &
+/usr/libexec/ayatana-indicator-keyboard/ayatana-indicator-keyboard-service \
+    >/tmp/ind-keyboard.log 2>&1 &
+
+# On-screen keyboard backend.  The QML keyboard inside the shell posts each key
+# to this loopback server; it starts the (windowless) injector on demand, so no
+# keyboard process exists while nobody is typing, and there is no unit for it.
+/usr/local/bin/a23-kbd-bridge.py >/tmp/a23-kbd-bridge.log 2>&1 &
+
+exec /usr/bin/lomiri --mode=full-shell
