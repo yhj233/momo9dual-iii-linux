@@ -71,14 +71,25 @@ p2 的 ext4：块大小 4096，UUID `a27f5555-1847-4cbf-9adc-92b2f12fd9b0`，
 
 镜像本体（3.7 GiB）**不进 git 仓库**：GitHub 单文件上限 100 MB，
 而且这类二进制镜像放进 git 后仓库会永久膨胀。
-仓库里保存的是 dump 脚本、本文档和校验值；镜像文件保留在本地 `backup/` 目录。
+仓库里保存的是 dump 脚本和本文档；镜像作为 **Release asset** 发布。
+
+**下载地址**：https://github.com/yhj233/momo9dual-iii-linux/releases/tag/v1.0-20261128
+
+Release 里有三个文件：
+
+| 文件 | 说明 |
+| --- | --- |
+| `momo9dual-iii.img.xz` | 1.2 GiB 整盘镜像压缩包 |
+| `checksums.txt` | 压缩包与裸镜像的 SHA256 |
+| `DOWNLOAD.txt` | 下载核对与写卡步骤速查 |
 
 需要拿到镜像的人：
 
-1. 从交付介质（U 盘 / 网盘 / 本地拷贝）取 `momo9dual-iii.img.xz`
-2. 核对 `momo9dual-iii.img.xz.sha256`
+1. 从 Release 下载 `momo9dual-iii.img.xz` 和 `checksums.txt`
+2. 核对 `checksums.txt` 里的 SHA256
 3. 解压：`xz -dk momo9dual-iii.img.xz`
-4. 核对裸镜像 SHA256（`sha256sum -c momo9dual-iii.img.sha256`）
+4. 核对裸镜像 SHA256（`sha256sum -c checksums.txt` 会同时核对两项，
+   解压后再跑一次；或用 `grep momo9dual-iii.img checksums.txt | sha256sum -c -`）
 5. 写卡：`sudo dd if=momo9dual-iii.img of=/dev/sdX bs=4M status=progress conv=fsync`
 
 写卡步骤详见 `docs/02-install.md`。
